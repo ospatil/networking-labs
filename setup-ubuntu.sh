@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================
 # Ubuntu Setup for Containerlab
-# Run this script on any Ubuntu 24.04 LTS machine:
+# Run this script on any Ubuntu 26.04 LTS machine:
 #   - Multipass VM, EC2 instance, Proxmox VM, bare metal
 # ============================================================
 
@@ -46,6 +46,12 @@ apt-get install -y -q \
 
 # Both base images are multi-arch (amd64 + arm64) and pinned, so the labs behave
 # the same on Intel and Apple Silicon. Neither ships every tool the labs use.
+# Containers can't load kernel modules themselves. Labs 5.8 and 6.5 need these.
+echo "==> Loading kernel modules..."
+printf 'bonding\nip_gre\n' > /etc/modules-load.d/networking-labs.conf
+modprobe bonding
+modprobe ip_gre
+
 echo "==> Building lab images..."
 docker build -q -t networking-labs/frr:10.5.5 - <<'EOF'
 FROM quay.io/frrouting/frr:10.5.5

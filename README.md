@@ -16,7 +16,7 @@
 
 ## Prerequisites
 
-All labs run inside an **Ubuntu 24.04 LTS** environment with:
+All labs run inside an **Ubuntu 26.04 LTS** environment with:
 
 - **4 vCPUs** (minimum 2)
 - **8 GB RAM** (16 GB recommended)
@@ -40,7 +40,7 @@ Best for: quick local setup on a Mac.
 brew install --cask multipass
 ```
 
-2. Run the setup script (creates an Ubuntu 24.04 VM with Docker + Containerlab):
+2. Run the setup script (creates an Ubuntu 26.04 VM with Docker + Containerlab):
 
 ```bash
 chmod +x setup-multipass.sh
@@ -67,7 +67,7 @@ Best for: no local resources needed, accessible from anywhere.
 
 > **Note:** Containerlab uses Docker containers, not nested VMs, so you do NOT need bare-metal or nested virtualization support. A regular `t3.xlarge` (4 vCPU, 16 GB) works fine.
 
-1. Launch an **Ubuntu 24.04 LTS** instance (`t3.xlarge` or larger, 40 GB gp3 root volume).
+1. Launch an **Ubuntu 26.04 LTS** instance (`t3.xlarge` or larger, 40 GB gp3 root volume).
 
 2. SSH in and clone the repo:
 
@@ -95,7 +95,7 @@ ssh ubuntu@<instance-ip>
 
 Best for: dedicated lab environment on a mini-PC or server.
 
-1. Create an Ubuntu 24.04 LTS VM in Proxmox (4 vCPU, 8 GB RAM, 40 GB disk).
+1. Create an Ubuntu 26.04 LTS VM in Proxmox (4 vCPU, 8 GB RAM, 40 GB disk).
 
 2. SSH in and clone the repo:
 
