@@ -1,12 +1,13 @@
 # Lab 4.3 — iBGP and Route Reflectors
 #
 # Topology: 4 routers all in AS 65000 (iBGP).
-# Part A: Full mesh iBGP (every router peers with every other = 6 sessions)
-# Part B: Route Reflector (rr1 reflects routes, only 3 sessions needed)
+# A full mesh of N routers needs N(N-1)/2 sessions: 6 for these four clients.
+# A route reflector needs one per client: 4 here. Only the route reflector design
+# is built; experiment C shows why a plain hub cannot replace the full mesh.
 #
 # Full mesh:        Route Reflector:
 #  r1─r2            r1──rr1──r3
-#  |X |      →      r2──╯   r4
+#  |X |      →      r2──╯ ╰──r4
 #  r3─r4
 #
 # iBGP rule: routes learned from iBGP peer are NOT re-advertised to other
@@ -21,11 +22,12 @@ topology:
     # Route Reflector — central hub of the iBGP topology
     rr1:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - ibgp-configs/rr1.conf:/etc/frr/frr.conf
         - daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip link set eth2 up
         - ip link set eth3 up
@@ -40,57 +42,61 @@ topology:
 
     r1:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - ibgp-configs/r1.conf:/etc/frr/frr.conf
         - daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip addr add 10.0.0.2/30  dev eth1   # link to rr1
         - ip addr add 10.255.0.11/32 dev lo
-        - ip addr add 192.168.11.0/24 dev lo  # local prefix to advertise
+        - ip addr add 192.168.11.1/24 dev lo  # local prefix to advertise
         - ip link set lo up
         - sysctl -w net.ipv4.ip_forward=1
 
     r2:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - ibgp-configs/r2.conf:/etc/frr/frr.conf
         - daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip addr add 10.0.0.6/30  dev eth1   # link to rr1
         - ip addr add 10.255.0.12/32 dev lo
-        - ip addr add 192.168.12.0/24 dev lo
+        - ip addr add 192.168.12.1/24 dev lo
         - ip link set lo up
         - sysctl -w net.ipv4.ip_forward=1
 
     r3:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - ibgp-configs/r3.conf:/etc/frr/frr.conf
         - daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip addr add 10.0.0.10/30 dev eth1   # link to rr1
         - ip addr add 10.255.0.13/32 dev lo
-        - ip addr add 192.168.13.0/24 dev lo
+        - ip addr add 192.168.13.1/24 dev lo
         - ip link set lo up
         - sysctl -w net.ipv4.ip_forward=1
 
     r4:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - ibgp-configs/r4.conf:/etc/frr/frr.conf
         - daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip addr add 10.0.0.14/30 dev eth1   # link to rr1
         - ip addr add 10.255.0.14/32 dev lo
-        - ip addr add 192.168.14.0/24 dev lo
+        - ip addr add 192.168.14.1/24 dev lo
         - ip link set lo up
         - sysctl -w net.ipv4.ip_forward=1
 
@@ -119,58 +125,54 @@ topology:
 #        vtysh -c "show bgp ipv4 unicast 192.168.13.0/24"
 #    These attributes are added by the RR and prevent routing loops.
 #
-# 4. Understand iBGP vs eBGP next-hop behaviour:
-#      docker exec -it clab-lab4-3-ibgp-rr-r1 \
-#        vtysh -c "show bgp ipv4 unicast 192.168.12.0/24"
-#    The NEXT_HOP is r2's address — NOT rr1's address.
-#    In iBGP, next-hop is preserved (not changed like in eBGP).
-#    This is why you need IGP reachability to all next-hops in a real network.
-#
-# EXPERIMENT A — Demonstrate the iBGP non-propagation rule (WHY we need RR)
-# Without route reflector, r1 cannot propagate routes to r2 via rr1.
-# This lab already has RR enabled — first OBSERVE it working, then break it.
-#
-# 5. Confirm r1 SEES routes from r3 (reflected by rr1):
+# EXPERIMENT A — the iBGP next-hop problem
+# 4. Reflecting does not change NEXT_HOP, so r1 is told to use r3's own address:
 #      docker exec -it clab-lab4-3-ibgp-rr-r1 \
 #        vtysh -c "show bgp ipv4 unicast 192.168.13.0/24"
+#    Next hop 10.0.0.10 is marked "inaccessible": r1 only has a link to rr1, and
+#    there is no IGP here. The route is in the BGP table but not usable:
+#      docker exec -it clab-lab4-3-ibgp-rr-r1 vtysh -c "show ip route 192.168.13.0/24"
+#      docker exec clab-lab4-3-ibgp-rr-r1 ping -c2 -W1 -I 192.168.11.1 192.168.13.1
+#    Real networks normally solve this by running an IGP (OSPF/IS-IS) under iBGP.
 #
-# EXPERIMENT B — iBGP next-hop behaviour (critical concept)
-# In iBGP, the NEXT_HOP attribute is NOT changed when reflecting routes.
-# This means r1 sees r3's next-hop as r3's own IP (10.0.0.10).
-# But r1 only has a direct link to rr1 (10.0.0.1) — it has NO route to 10.0.0.10!
-# In a real network this is solved by running IGP (OSPF/ISIS) alongside iBGP.
-# Here, the /30 subnets provide reachability since all routers connect to rr1.
-#
-# 5. Observe the next-hop on a reflected route:
-#      docker exec -it clab-lab4-3-ibgp-rr-r1 \
-#        vtysh -c "show bgp ipv4 unicast 192.168.13.0/24"
-#    The Next Hop field shows r3's address (10.0.0.10), NOT rr1's address.
-#
-# 6. Confirm r1 can actually reach that next-hop (it can, via direct /30):
-#      docker exec clab-lab4-3-ibgp-rr-r1 ping 10.0.0.10
-#    In a real multi-hop iBGP network this would fail without an IGP.
-#    Fix: add "neighbor <IP> next-hop-self" on rr1 to rewrite next-hops:
+# 5. Fix it on rr1. Plain next-hop-self skips reflected routes, so this needs
+#    "force". Apply it to every client, because the reply needs a path back too:
 #      docker exec -it clab-lab4-3-ibgp-rr-rr1 vtysh
 #      conf t
 #      router bgp 65000
 #       address-family ipv4 unicast
-#        neighbor 10.0.0.2 next-hop-self   ← tells r1 "use ME as next-hop"
+#        neighbor 10.0.0.2 next-hop-self force
+#        neighbor 10.0.0.6 next-hop-self force
+#        neighbor 10.0.0.10 next-hop-self force
+#        neighbor 10.0.0.14 next-hop-self force
 #      end
-#      clear bgp ipv4 unicast 10.0.0.2 soft out
-#    Re-check: next-hop for 192.168.13.0/24 on r1 is now rr1's IP (10.0.0.1).
+#      clear bgp ipv4 unicast * soft out
 #
-# EXPERIMENT C — disable route-reflector-client on one peer:
-# 7. Remove r4 from the RR client group:
+# 6. Re-check: the next hop is now rr1 (10.0.0.1), and traffic flows:
+#      docker exec -it clab-lab4-3-ibgp-rr-r1 \
+#        vtysh -c "show bgp ipv4 unicast 192.168.13.0/24"
+#      docker exec clab-lab4-3-ibgp-rr-r1 ping -c3 -I 192.168.11.1 192.168.13.1
+#
+# EXPERIMENT B — ORIGINATOR_ID and CLUSTER_LIST
+# 7. The output in step 6 shows both. They are what stops reflected routes looping.
+#
+# EXPERIMENT C — the iBGP non-propagation rule (why route reflectors exist)
+# 8. Turn rr1 back into a plain iBGP router by removing every client:
 #      docker exec -it clab-lab4-3-ibgp-rr-rr1 vtysh
 #      conf t
 #      router bgp 65000
 #       address-family ipv4 unicast
+#        no neighbor 10.0.0.2 route-reflector-client
+#        no neighbor 10.0.0.6 route-reflector-client
+#        no neighbor 10.0.0.10 route-reflector-client
 #        no neighbor 10.0.0.14 route-reflector-client
 #      end
-#      clear bgp ipv4 unicast 10.0.0.14 soft
+#      clear bgp ipv4 unicast * soft
 #
-# 8. r4 now receives routes but they are NOT reflected to other clients:
-#      docker exec -it clab-lab4-3-ibgp-rr-r1 \
-#        vtysh -c "show bgp ipv4 unicast 192.168.14.0/24"
-#    192.168.14.0/24 disappears from r1's table!
-#    This illustrates the iBGP non-propagation rule.
+# 9. rr1 still knows every prefix, but routes learned from iBGP may not be passed
+#    to another iBGP peer. r1 now only has its own prefix:
+#      docker exec -it clab-lab4-3-ibgp-rr-rr1 vtysh -c "show bgp ipv4 unicast"
+#      docker exec -it clab-lab4-3-ibgp-rr-r1 vtysh -c "show bgp ipv4 unicast"
+#    Without reflection, the only fix is a full mesh of sessions.
+#    (Removing just ONE client changes little: a reflector still passes client
+#    routes to non-clients and non-client routes to clients.)

@@ -9,8 +9,9 @@ topology:
     # FRRouting acts as an L2/L3 switch here
     sw1:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         # Create VLAN-aware bridge
         - ip link add name br0 type bridge vlan_filtering 1
         - ip link set br0 up
@@ -34,30 +35,34 @@ topology:
     # VLAN 10 hosts (Sales)
     sales1:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.10.0.1/24 dev eth1
         - ip link set eth1 up
 
     sales2:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.10.0.2/24 dev eth1
         - ip link set eth1 up
 
     # VLAN 20 hosts (Engineering)
     eng1:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.20.0.1/24 dev eth1
         - ip link set eth1 up
 
     eng2:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.20.0.2/24 dev eth1
         - ip link set eth1 up
 

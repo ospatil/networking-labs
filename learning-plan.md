@@ -77,7 +77,7 @@
 - Configure SVIs on Linux bridge/switch
 - Assign IP addresses to VLANs
 - Enable IP forwarding
-- Compare performance to router-on-stick
+- Compare the design to router-on-a-stick (one device, no hairpin over a trunk)
 
 **Key concepts:** SVIs, L3 switching, routing efficiency
 
@@ -85,15 +85,14 @@
 > 🗺 [Topology](topologies.md#lab-33--eni-simulation) · 📖 [Commands](README.md#lab-33--eni-simulation)
 **Goal:** Understand dynamic interface management
 - Create containers with multiple network interfaces
-- Attach/detach interfaces to running containers
-- Move interfaces between containers (simulating ENI movement)
-- Preserve IP/MAC addresses during moves
+- Move an interface between running containers (simulating ENI detach and attach)
+- Confirm the MAC address moves with it
 - Configure primary and secondary IPs on interfaces
 - Simulate interface failover scenarios
 
 **Key concepts:** Network namespaces, interface lifecycle, hot-plugging, floating IPs
 
-**AWS mapping:** This simulates Elastic Network Interfaces (ENIs) in EC2
+**AWS mapping:** This simulates Elastic Network Interfaces (ENIs) in EC2. A floating IP here maps to a secondary private IP, not an Elastic IP.
 
 ---
 
@@ -125,8 +124,9 @@
 > 🗺 [Topology](topologies.md#lab-43--ibgp-with-route-reflector) · 📖 [Commands](README.md#lab-43--ibgp-with-route-reflector)
 **Goal:** Scale BGP within an AS
 - Create topology with multiple routers in same AS
-- Configure iBGP full mesh
-- Implement route reflector to reduce peerings
+- Compare the session count of an iBGP full mesh with a route reflector
+- Use a route reflector to reduce peerings
+- Break and fix the iBGP next-hop problem
 - Understand iBGP vs eBGP rules
 
 **Key concepts:** iBGP, route reflectors, BGP scaling
@@ -146,7 +146,7 @@
 - Customer on-premises router
 - "Direct Connect location" (cross-connect simulation)
 - AWS edge router
-- Virtual Private Gateway (VGW) or Transit Gateway (TGW)
+- Virtual Private Gateway (VGW), or Direct Connect gateway and Transit Gateway (TGW)
 - VPC routing
 
 ### Lab 5.2: Private Virtual Interface (VIF)
@@ -166,7 +166,7 @@
 > 🗺 [Topology](topologies.md#lab-53--public-vif) · 📖 [Commands](README.md#lab-53--public-vif)
 **Goal:** Simulate public VIF for AWS services
 - Add second VLAN on same trunk (e.g., VLAN 200)
-- Configure public VIF with public IPs
+- Configure public VIF with public peering IPs, and AS 7224 on the AWS side
 - Establish eBGP session
 - AWS advertises public service prefixes
 - Customer advertises public IP space
@@ -178,9 +178,9 @@
 > 🗺 [Topology](topologies.md#lab-54--transit-vif-tgw) · 📖 [Commands](README.md#lab-54--transit-vif-tgw)
 **Goal:** Multi-VPC routing via Transit Gateway
 - Simulate multiple VPCs
-- Create transit VIF to TGW
+- Create transit VIF to TGW (on real DX, through a Direct Connect gateway)
 - Configure BGP to advertise multiple VPC CIDRs
-- Implement route tables on TGW
+- Simulate TGW route tables with prefix lists
 - Test routing between on-prem and multiple VPCs
 
 **Key concepts:** Transit Gateway, centralized routing, multi-VPC connectivity
@@ -188,7 +188,7 @@
 ### Lab 5.5: Advanced DX Scenarios
 > 🗺 [Topology](topologies.md#lab-55--advanced-dx-redundant-connections) · 📖 [Commands](README.md#lab-55--redundant-dx-connections)
 **Goal:** Production-like configurations
-- Implement BGP communities for route control
+- Use AWS's local preference communities (7224:7100/7200/7300) for route control
 - Configure AS-PATH prepending for traffic engineering
 - Set up redundant DX connections (active/active or active/passive)
 - Implement BFD for fast failure detection
@@ -202,20 +202,19 @@
 **Goal:** Simulate AWS ENI behavior in VPC
 - Create VPC topology with multiple subnets
 - Configure instances with multiple ENIs
-- Practice ENI attachment/detachment to running instances
+- Practice moving an ENI between running instances
 - Implement multi-homed instances (ENIs in different subnets)
-- Simulate elastic IP association/reassociation
+- Simulate floating IP reassociation
 - Create failover scenario using ENI movement
-- Configure different security groups per ENI
-- Test source/destination checking behavior
+- Simulate security groups with iptables
+- Simulate source/destination checking
 
 **Key concepts:** ENI lifecycle, multi-homing, elastic IPs, subnet isolation, HA patterns
 
 **Real-world scenarios:**
 - Database failover with floating IP
-- NAT gateway redundancy
 - Multi-subnet application instances
-- Network appliance deployment
+- Source/destination check on forwarding instances
 
 ---
 
@@ -229,28 +228,24 @@
 
 ### Lab 6.2: QoS and Traffic Shaping
 > 🗺 [Topology](topologies.md#lab-62--qos--traffic-shaping) · 📖 [Commands](README.md#lab-62--qos--traffic-shaping)
-- DSCP marking across DX
+- DSCP marking at the customer router (AWS Direct Connect has no managed QoS)
 - Rate limiting and shaping
 - Priority queuing
 
 ### Lab 6.3: Monitoring and Troubleshooting
 > 🗺 [Topology](topologies.md#lab-63--monitoring--troubleshooting) · 📖 [Commands](README.md#lab-63--monitoring--troubleshooting)
 - BGP session monitoring
-- Flow analysis
 - Common failure scenarios and resolution
-- Using looking glasses and route servers
 
 ### Lab 6.4: Advanced ENI Patterns
 > 🗺 [Topology](topologies.md#lab-64--advanced-eni-patterns) · 📖 [Commands](README.md#lab-64--advanced-eni-patterns)
 **Goal:** Complex multi-interface scenarios
-- Implement active/passive failover with ENI movement
+- Implement active/passive appliance failover with a floating IP
 - Create multi-tier applications with ENI isolation
-- Simulate AWS Lambda ENI behavior (shared ENIs)
-- Practice ENI trunking (multiple VLANs on single ENI)
-- Build network appliance clusters with ENI failover
-- Implement elastic fabric adapter concepts
+- Put several private IPs on one ENI (Lambda's Hyperplane ENIs work differently)
+- Practice ENI trunking (a VLAN per pod on a single ENI, as in EKS security groups for pods)
 
-**Key concepts:** Advanced HA, network function virtualization, performance optimization
+**Key concepts:** Advanced HA, per-interface security, trunking
 
 ---
 
@@ -267,7 +262,6 @@
 - `ip netns` - network namespace management (for ENI simulation)
 - `vtysh` - FRRouting CLI
 - `bridge` command - Linux bridge management
-- `birdc` - BIRD routing daemon (alternative to FRR)
 - `nsenter` - enter container namespaces for interface manipulation
 
 **Practice approach:**

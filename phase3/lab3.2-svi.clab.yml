@@ -2,11 +2,12 @@
 #
 # Instead of a separate router, the switch itself does the routing
 # by assigning IPs directly to the bridge (SVI = bridge VLAN interface).
-# This is how a real L3 switch works, and how AWS VPC subnet routing works.
+# This is how a real L3 switch works.
 #
 # Compare with Lab 3.1 (router-on-a-stick):
 #   3.1: traffic leaves switch → goes to router → comes back
-#   3.2: routing happens INSIDE the switch — one fewer hop
+#   3.2: routing happens INSIDE the switch — one fewer device, and no hairpin
+#        over a trunk. Traceroute shows the same hop count in both labs.
 #
 # Deploy: sudo containerlab deploy -t lab3.2-svi.clab.yml
 
@@ -17,8 +18,9 @@ topology:
     # This single node acts as BOTH switch and router (L3 switch)
     l3switch:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         # Create a VLAN-aware bridge
         - ip link add name br0 type bridge vlan_filtering 1
         - ip link set br0 up
@@ -59,36 +61,36 @@ topology:
     # VLAN 10 hosts
     host-v10-a:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip addr add 10.10.0.1/24 dev eth1
         - ip link set eth1 up
-        - ip route add default via 10.10.0.254
+        - ip route replace default via 10.10.0.254
 
     host-v10-b:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip addr add 10.10.0.2/24 dev eth1
         - ip link set eth1 up
-        - ip route add default via 10.10.0.254
+        - ip route replace default via 10.10.0.254
 
     # VLAN 20 hosts
     host-v20-a:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip addr add 10.20.0.1/24 dev eth1
         - ip link set eth1 up
-        - ip route add default via 10.20.0.254
+        - ip route replace default via 10.20.0.254
 
     host-v20-b:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip addr add 10.20.0.2/24 dev eth1
         - ip link set eth1 up
-        - ip route add default via 10.20.0.254
+        - ip route replace default via 10.20.0.254
 
   links:
     - endpoints: ["host-v10-a:eth1", "l3switch:eth1"]
@@ -105,9 +107,10 @@ topology:
 # 2. Inter-VLAN ping (routed via SVI — no external router needed!):
 #      docker exec clab-lab3-2-svi-host-v10-a ping 10.20.0.1
 #
-# 3. Traceroute inter-VLAN — notice only ONE hop (the SVI itself):
+# 3. Traceroute inter-VLAN — two hops: the SVI, then the destination:
 #      docker exec clab-lab3-2-svi-host-v10-a traceroute 10.20.0.1
-#    Compare to Lab 3.1 where traceroute showed 2 hops (switch + router).
+#    Lab 3.1 also shows two hops (router, destination): L2 switches are invisible
+#    to traceroute. What changed is where the routing happens, not the hop count.
 #
 # 4. View SVIs on the l3switch:
 #      docker exec clab-lab3-2-svi-l3switch ip addr show
@@ -116,7 +119,7 @@ topology:
 # 5. View the routing table on the l3switch (connected routes only):
 #      docker exec clab-lab3-2-svi-l3switch ip route show
 #
-# 6. Key AWS insight: This is exactly how VPC subnet routing works.
-#    Each subnet has an implicit router (the VPC router) acting as an SVI.
-#    Instances set their default gateway to the .1 or .254 of their subnet —
-#    that's the AWS VPC SVI equivalent.
+# 6. AWS comparison: an SVI is a useful mental model for the VPC router, which is
+#    the default gateway at the subnet's base address + 1 (for example 10.0.1.1).
+#    The analogy stops there: a VPC has no VLANs or broadcast domains, and its
+#    router is a function of the VPC network rather than a device with interfaces.

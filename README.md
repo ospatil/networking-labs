@@ -47,10 +47,10 @@ chmod +x setup-multipass.sh
 ./setup-multipass.sh
 ```
 
-3. Copy lab files into the VM:
+3. Copy lab files into the VM (run from the repo root):
 
 ```bash
-multipass transfer -r ./networking-labs clab:/home/ubuntu/
+multipass transfer -r . clab:/home/ubuntu/networking-labs
 ```
 
 4. Access the VM:
@@ -58,6 +58,8 @@ multipass transfer -r ./networking-labs clab:/home/ubuntu/
 ```bash
 multipass shell clab
 ```
+
+> **Apple Silicon:** the VM and containers run as arm64. The setup script builds local images from multi-arch bases, so the labs behave the same on Intel and Apple Silicon.
 
 ### Option B: Amazon EC2 (cloud)
 
@@ -121,6 +123,13 @@ ssh user@<vm-ip>
 
 After setup, you are inside an Ubuntu environment. All `containerlab` and `docker` commands run here.
 
+The setup script builds two local images that every lab uses:
+
+| Image | Built from | Adds |
+|---|---|---|
+| `networking-labs/frr:10.5.5` | `quay.io/frrouting/frr:10.5.5` | `tcpdump`, `iperf3`, `iptables` |
+| `networking-labs/host:0.10.0` | `ghcr.io/srl-labs/network-multitool:v0.10.0` | `iptables` |
+
 ---
 
 ## Lab Directory Structure
@@ -128,7 +137,7 @@ After setup, you are inside an Ubuntu environment. All `containerlab` and `docke
 ```sh
 networking-labs/
 ├── setup-multipass.sh          ← Run this on your Mac first
-├── setup-ubuntu.sh             ← Run this on EC2 / Proxmox / any Ubuntu
+├── setup-ubuntu.sh             ← Run this on EC2 / Proxmox / any Ubuntu (builds lab images)
 ├── CHEATSHEET.md               ← Quick command reference
 ├── README.md                   ← This file
 │
@@ -149,8 +158,8 @@ networking-labs/
 │   ├── lab4.1-bgp-basic.clab.yml
 │   ├── lab4.2-bgp-attributes.clab.yml
 │   ├── lab4.3-ibgp-rr.clab.yml
-│   ├── router-a-frr.conf
-│   ├── router-b-frr.conf
+│   ├── ibgp-configs/
+│   ├── router-*.conf
 │   └── daemons
 │
 ├── phase5/                     ← AWS Direct Connect Simulation
@@ -206,6 +215,15 @@ sudo containerlab destroy -t lab1.1-first-topology.clab.yml
 
 > **Tip:** Only run one lab at a time unless you have plenty of RAM. Destroy a lab before deploying the next one.
 
+### Two habits these labs rely on
+
+- **No management default route.** Containerlab gives each node a default route through its management network. Every lab removes or replaces it, so a ping that works really did cross the lab rather than leaving through Docker to the internet.
+- **Source pings from the on-prem network.** A router's ping normally uses the address of the outgoing interface. From Phase 5 on, that's a `169.254.x.x` peering address that AWS has no route back to, so use `ping -I 10.100.0.1` and `traceroute -s 10.100.0.1`.
+
+### Simulating failures
+
+Use `ip link set <interface> down` inside a node, or `iptables` to drop traffic silently. Avoid `docker stop`: Containerlab's links don't come back when a container restarts, so you'd have to redeploy the lab.
+
 ---
 
 ## Phase-by-Phase Guide
@@ -219,6 +237,12 @@ sudo containerlab destroy -t lab1.1-first-topology.clab.yml
 #### Lab 1.1 — First Topology
 > 📋 [Learning objectives](learning-plan.md#lab-11-environment-setup) · 🗺 [Topology](topologies.md#lab-11--first-topology)
 
+Containerlab doesn't create bridges, so create this lab's bridge first:
+
+```bash
+sudo ip link add bridge1 type bridge && sudo ip link set bridge1 up
+```
+
 ```bash
 cd ~/networking-labs/phase1
 sudo containerlab deploy -t lab1.1-first-topology.clab.yml
@@ -228,14 +252,19 @@ ping 192.168.1.2
 
 **Key exercise:** Run `tcpdump -i eth1 arp` on host2 while host1 pings. Watch the ARP request arrive (broadcast), and the reply go back (unicast).
 
+When you're done, destroy the lab and run `sudo ip link del bridge1`.
+
 #### Lab 1.2 — L2 Connectivity
 > 📋 [Learning objectives](learning-plan.md#lab-12-layer-2-connectivity) · 🗺 [Topology](topologies.md#lab-12--l2-connectivity)
 
 ```bash
+sudo ip link add sw1 type bridge && sudo ip link set sw1 up
 sudo containerlab deploy -t lab1.2-l2-connectivity.clab.yml
 ```
 
-**Key exercise:** Run `bridge fdb show` from the VM host (not inside a container) to see the MAC table of the Linux bridge. Watch entries appear as hosts communicate.
+**Key exercise:** Run `bridge fdb show br sw1` from the VM host (not inside a container) to see the MAC table of the Linux bridge. Watch entries appear as hosts communicate.
+
+When you're done, destroy the lab and run `sudo ip link del sw1`.
 
 ---
 
@@ -280,7 +309,7 @@ cd ~/networking-labs/phase3
 sudo containerlab deploy -t lab3.1-intervlan.clab.yml
 ```
 
-**Key exercise:** Traceroute from host-v10 to host-v20. You'll see the packet go to the router (10.10.0.254) and then cross to the other VLAN. This is exactly how AWS routes between subnets.
+**Key exercise:** Traceroute from host-v10 to host-v20. You'll see two hops: the router (10.10.0.254), then the destination. The L2 switch never appears.
 
 ```bash
 sudo docker exec clab-lab3-1-intervlan-host-v10 traceroute 10.20.0.1
@@ -293,7 +322,7 @@ sudo docker exec clab-lab3-1-intervlan-host-v10 traceroute 10.20.0.1
 sudo containerlab deploy -t lab3.2-svi.clab.yml
 ```
 
-**Key exercise:** Traceroute inter-VLAN — notice only ONE hop (the SVI itself), compared to two hops in lab 3.1:
+**Key exercise:** Traceroute inter-VLAN. It shows two hops (the SVI, then the destination), the same as lab 3.1. What changed is where routing happens, because there's no separate router or hairpin over a trunk:
 
 ```bash
 sudo docker exec clab-lab3-2-svi-host-v10-a traceroute 10.20.0.1
@@ -313,22 +342,27 @@ sudo docker exec clab-lab3-2-svi-l3switch ip route show
 sudo containerlab deploy -t lab3.3-eni.clab.yml
 ```
 
-**Key exercise:** Simulate moving a floating IP (Elastic IP) between instances:
+**Key exercise:** Move a floating private IP between instances. In AWS terms, this is reassigning a secondary private IP. An Elastic IP is different: it's a public address that the internet gateway translates to a private one.
 
 ```bash
-# Assign "Elastic IP" to instance-a
+# Assign the floating IP to instance-a
 sudo docker exec clab-lab3-3-eni-instance-a ip addr add 172.16.1.50/32 dev eth1
 
 # Verify reachability from client
 sudo docker exec clab-lab3-3-eni-client ping -c3 172.16.1.50
 
-# Move "Elastic IP" to instance-b (simulates ENI reassociation)
+# Move it to instance-b, and announce the move with a gratuitous ARP
 sudo docker exec clab-lab3-3-eni-instance-a ip addr del 172.16.1.50/32 dev eth1
 sudo docker exec clab-lab3-3-eni-instance-b ip addr add 172.16.1.50/32 dev eth1
+sudo docker exec clab-lab3-3-eni-instance-b arping -c2 -U -I eth1 172.16.1.50
 
-# Client immediately hits new instance — no DNS TTL delay
+# Client reaches the new instance, with no DNS change
 sudo docker exec clab-lab3-3-eni-client ping -c3 172.16.1.50
 ```
+
+Gratuitous ARP is a Linux detail: a VPC has no ARP flooding, and the VPC network itself maps IPs to ENIs.
+
+**Key exercise:** Move a whole interface between instances, so the MAC address travels with it. The steps are in the exercises at the end of `lab3.3-eni.clab.yml`.
 
 ---
 
@@ -351,6 +385,8 @@ Enter the FRR CLI on router-a:
 ```bash
 sudo docker exec -it clab-lab4-1-bgp-basic-router-a vtysh
 ```
+
+> **eBGP policy:** FRR follows RFC 8212, so eBGP routes need an explicit policy unless you opt out. The lab configs use `no bgp ebgp-requires-policy` to keep things simple. The exercises in `lab4.1-bgp-basic.clab.yml` show what happens without it.
 
 Inside vtysh:
 
@@ -378,7 +414,7 @@ conf t
 router bgp 65001
  neighbor 10.0.0.2 remote-as 99999   ← wrong ASN
 end
-show bgp summary   ← session drops to "Active"
+show bgp summary   ← session never reaches Established
 
 # Fix it:
 conf t
@@ -443,6 +479,8 @@ end
 clear bgp ipv4 unicast * soft in
 ```
 
+**More experiments:** BGP communities and MED are in the exercises at the end of `lab4.2-bgp-attributes.clab.yml`.
+
 #### Lab 4.3 — iBGP with Route Reflector
 > 📋 [Learning objectives](learning-plan.md#lab-43-ibgp-and-route-reflectors) · 🗺 [Topology](topologies.md#lab-43--ibgp-with-route-reflector)
 
@@ -457,44 +495,50 @@ sudo docker exec -it clab-lab4-3-ibgp-rr-rr1 \
   vtysh -c "show bgp summary"
 ```
 
-Confirm r1 sees prefixes from r3 and r4 (reflected by rr1):
+Confirm r1 receives prefixes from r2, r3 and r4 (reflected by rr1):
 
 ```bash
 sudo docker exec -it clab-lab4-3-ibgp-rr-r1 \
   vtysh -c "show bgp ipv4 unicast"
 ```
 
-**Key exercise — ORIGINATOR_ID and CLUSTER_LIST:** These loop-prevention attributes are added by the route reflector:
+**Key exercise — iBGP next-hop problem:** Reflection doesn't change the next hop, so r1 is told to use r3's address, which it has no route to. The route shows as `inaccessible`, along with the ORIGINATOR_ID and CLUSTER_LIST attributes that prevent reflection loops:
 
 ```bash
 sudo docker exec -it clab-lab4-3-ibgp-rr-r1 \
   vtysh -c "show bgp ipv4 unicast 192.168.13.0/24"
 ```
 
-**Key exercise — iBGP next-hop behaviour:** In iBGP, next-hop is NOT changed when reflecting. Observe that r1 sees r3's address as next-hop, not rr1's:
-
-```bash
-sudo docker exec -it clab-lab4-3-ibgp-rr-r1 \
-  vtysh -c "show bgp ipv4 unicast 192.168.12.0/24"
-```
-
-Fix with `next-hop-self` on rr1 so r1 uses rr1 as next-hop:
+Real networks usually solve this with an IGP. Here, use `next-hop-self force` on rr1. Plain `next-hop-self` skips reflected routes, and every client needs it because replies need a path back:
 
 ```bash
 sudo docker exec -it clab-lab4-3-ibgp-rr-rr1 vtysh
 conf t
 router bgp 65000
  address-family ipv4 unicast
-  neighbor 10.0.0.2 next-hop-self
+  neighbor 10.0.0.2 next-hop-self force
+  neighbor 10.0.0.6 next-hop-self force
+  neighbor 10.0.0.10 next-hop-self force
+  neighbor 10.0.0.14 next-hop-self force
 end
-clear bgp ipv4 unicast 10.0.0.2 soft out
+clear bgp ipv4 unicast * soft out
 ```
+
+Now r1 can reach r3's network:
+
+```bash
+sudo docker exec clab-lab4-3-ibgp-rr-r1 ping -c3 -I 192.168.11.1 192.168.13.1
+```
+
+**Key exercise — why route reflectors exist:** The steps at the end of `lab4.3-ibgp-rr.clab.yml` remove reflection and show routes stop propagating.
 
 ---
 
 ### Phase 5 — AWS Direct Connect Simulation
 
-**What you'll learn:** How DX private VIF works end-to-end. BGP over VLAN-tagged trunk. Redundant DX with failover. ENI patterns in a VPC.
+**What you'll learn:** How DX private, public and transit VIFs work end-to-end. BGP over a VLAN-tagged trunk. Redundant DX with failover. ENI patterns in a VPC.
+
+> **How closely this matches AWS:** These labs teach the BGP, VLAN and routing behaviour you'd configure on your own router. AWS's side is a stand-in built from FRR routers, so its internals differ. Each lab file notes its main simplifications.
 
 #### Lab 5.1 — Direct Connect Architecture Overview
 > 📋 [Learning objectives](learning-plan.md#lab-51-direct-connect-architecture-overview) · 🗺 [Topology](topologies.md#lab-51--direct-connect-architecture-overview)
@@ -506,18 +550,21 @@ cd ~/networking-labs/phase5
 sudo containerlab deploy -t lab5.1-dx-overview.clab.yml
 ```
 
-Verify each hop is reachable from the customer router:
+Only the directly connected hop works at first:
 
 ```bash
-sudo docker exec clab-lab5-1-dx-overview-customer-router ping -c3 10.1.1.2   # DX cross-connect
-sudo docker exec clab-lab5-1-dx-overview-customer-router ping -c3 10.1.2.2   # AWS edge
+sudo docker exec clab-lab5-1-dx-overview-customer-router ping -c3 10.1.1.2             # DX cross-connect
+sudo docker exec clab-lab5-1-dx-overview-customer-router ping -c2 -W1 10.1.2.2         # fails, no route yet
 ```
 
-Add a static route and test full end-to-end connectivity (customer → EC2):
+Add static routes towards the VPC, then the return routes. A path needs both directions:
 
 ```bash
-sudo docker exec clab-lab5-1-dx-overview-customer-router \
-  ip route add 10.0.0.0/24 via 10.1.1.2
+sudo docker exec clab-lab5-1-dx-overview-customer-router ip route add 10.0.0.0/24 via 10.1.1.2
+sudo docker exec clab-lab5-1-dx-overview-dx-crossconnect ip route add 10.0.0.0/24 via 10.1.2.2
+sudo docker exec clab-lab5-1-dx-overview-aws-edge ip route add 10.0.0.0/24 via 10.1.3.2
+sudo docker exec clab-lab5-1-dx-overview-vgw ip route add 10.1.1.0/30 via 10.1.3.1
+sudo docker exec clab-lab5-1-dx-overview-aws-edge ip route add 10.1.1.0/30 via 10.1.2.1
 sudo docker exec clab-lab5-1-dx-overview-customer-router ping -c3 10.0.0.10
 ```
 
@@ -559,15 +606,19 @@ Verify route advertisement (on-prem prefix reaches AWS):
 ```bash
 sudo docker exec -it clab-lab5-2-private-vif-vpc-gateway \
   vtysh -c "show bgp ipv4 unicast"
-# Should see 10.100.0.0/24 with AS_PATH via 64512 65001
+# Should see 10.100.0.0/24 with AS_PATH 65001
 ```
 
 Test end-to-end (on-prem → EC2):
 
 ```bash
 sudo docker exec clab-lab5-2-private-vif-on-prem-router \
-  traceroute 10.0.0.10
+  ping -c3 -I 10.100.0.1 10.0.0.10
+sudo docker exec clab-lab5-2-private-vif-on-prem-router \
+  traceroute -s 10.100.0.1 10.0.0.10
 ```
+
+Without `-I`, the ping uses the peering address and fails, because AWS has no route back to it.
 
 **AWS concept mapping:**
 
@@ -584,7 +635,7 @@ sudo docker exec clab-lab5-2-private-vif-on-prem-router \
 #### Lab 5.3 — Public VIF
 > 📋 [Learning objectives](learning-plan.md#lab-53-public-virtual-interface) · 🗺 [Topology](topologies.md#lab-53--public-vif)
 
-Adds a second VIF (VLAN 200) on the same trunk to reach AWS public service endpoints directly over DX.
+Adds a second VIF (VLAN 200) on the same trunk to reach AWS public service endpoints directly over DX. Unlike a private VIF, it peers using public IPs, and the AWS side is always AS 7224.
 
 ```bash
 sudo containerlab deploy -t lab5.3-public-vif.clab.yml
@@ -597,37 +648,43 @@ sudo docker exec -it clab-lab5-3-public-vif-on-prem-router \
   vtysh -c "show bgp summary"
 ```
 
-Check what AWS is advertising on the public VIF (simulated S3/DynamoDB prefixes):
+Check what AWS is advertising on the public VIF (simulated AWS prefixes):
 
 ```bash
 sudo docker exec -it clab-lab5-3-public-vif-on-prem-router \
-  vtysh -c "show bgp ipv4 unicast neighbors 169.254.200.2 received-routes"
+  vtysh -c "show bgp ipv4 unicast neighbors 198.51.100.2 received-routes"
 ```
 
-Reach AWS public services from on-prem (via DX, not internet):
+Reach AWS public services from your public prefix (via DX, not internet). A private source fails, because AWS has no route back to it:
 
 ```bash
-sudo docker exec clab-lab5-3-public-vif-on-prem-router ping -c3 52.92.0.1
+sudo docker exec clab-lab5-3-public-vif-on-prem-router ping -c3 -I 203.0.113.1 52.92.0.1
+sudo docker exec clab-lab5-3-public-vif-on-prem-router ping -c2 -W1 -I 10.100.0.1 52.92.0.1
 ```
 
-**Key exercise — prefix filtering on public VIF:** On-prem must only advertise its own public prefix, never RFC1918 or a default route:
+**Key exercise — prefix filtering on public VIF:** On-prem must only advertise its own public prefix, never RFC1918 or a default route. Remove the filter to see the leak:
 
 ```bash
 sudo docker exec -it clab-lab5-3-public-vif-on-prem-router vtysh
 conf t
-ip prefix-list PUBLIC-OUT permit 203.0.113.0/24
-ip prefix-list PUBLIC-OUT deny any
 router bgp 65001
  address-family ipv4 unicast
-  neighbor 169.254.200.2 prefix-list PUBLIC-OUT out
+  no neighbor 198.51.100.2 prefix-list PUBLIC-OUT out
 end
-clear bgp 169.254.200.2 soft out
+clear bgp 198.51.100.2 soft out
+```
+
+`10.100.0.0/24` now arrives at aws-edge, whose own inbound filter rejects it:
+
+```bash
+sudo docker exec -it clab-lab5-3-public-vif-aws-edge \
+  vtysh -c "show bgp ipv4 unicast neighbors 198.51.100.1 received-routes"
 ```
 
 #### Lab 5.4 — Transit VIF (TGW)
 > 📋 [Learning objectives](learning-plan.md#lab-54-transit-virtual-interface-with-tgw) · 🗺 [Topology](topologies.md#lab-54--transit-vif-tgw)
 
-A single DX connection reaches multiple VPCs via a Transit Gateway.
+A single DX connection reaches multiple VPCs via a Transit Gateway. On real DX, a transit VIF attaches to a Direct Connect gateway, which is associated with the TGW. Here, `aws-edge` plays both the DX router and the Direct Connect gateway's BGP role.
 
 ```bash
 sudo containerlab deploy -t lab5.4-transit-vif.clab.yml
@@ -643,9 +700,9 @@ sudo docker exec -it clab-lab5-4-transit-vif-on-prem-router \
 On-prem reaches all three VPCs via the single DX connection:
 
 ```bash
-sudo docker exec clab-lab5-4-transit-vif-on-prem-router ping -c3 10.0.1.10
-sudo docker exec clab-lab5-4-transit-vif-on-prem-router ping -c3 10.0.2.10
-sudo docker exec clab-lab5-4-transit-vif-on-prem-router ping -c3 10.0.3.10
+sudo docker exec clab-lab5-4-transit-vif-on-prem-router ping -c3 -I 10.100.0.1 10.0.1.10
+sudo docker exec clab-lab5-4-transit-vif-on-prem-router ping -c3 -I 10.100.0.1 10.0.2.10
+sudo docker exec clab-lab5-4-transit-vif-on-prem-router ping -c3 -I 10.100.0.1 10.0.3.10
 ```
 
 **Key exercise — TGW route table isolation:** Block VPC-A from reaching VPC-B (simulates TGW route table segmentation):
@@ -665,8 +722,8 @@ clear bgp 10.200.1.2 soft out
 Verify: VPC-A cannot reach VPC-B, but on-prem still can:
 
 ```bash
-sudo docker exec clab-lab5-4-transit-vif-ec2-vpc-a ping -c3 10.0.2.10   # blocked
-sudo docker exec clab-lab5-4-transit-vif-on-prem-router ping -c3 10.0.2.10  # works
+sudo docker exec clab-lab5-4-transit-vif-ec2-vpc-a ping -c2 -W1 10.0.2.10   # blocked
+sudo docker exec clab-lab5-4-transit-vif-on-prem-router ping -c3 -I 10.100.0.1 10.0.2.10  # works
 ```
 
 #### Lab 5.5 — Redundant DX Connections
@@ -676,28 +733,33 @@ sudo docker exec clab-lab5-4-transit-vif-on-prem-router ping -c3 10.0.2.10  # wo
 sudo containerlab deploy -t lab5.5-dx-advanced.clab.yml
 ```
 
-**Key exercise — failover test:**
+**Key exercise — failover test:** A silent failure stops traffic while the link stays up. BFD, at the 300 ms x 3 settings AWS documents, detects it in about a second.
 
 ```bash
-# 1. Verify both BGP sessions up
+# 1. Verify both BGP sessions and BFD are up
 sudo docker exec -it clab-lab5-5-dx-advanced-on-prem-router \
   vtysh -c "show bgp summary"
+sudo docker exec -it clab-lab5-5-dx-advanced-on-prem-router \
+  vtysh -c "show bfd peers brief"
 
 # 2. Check AWS prefers primary path (shorter AS-PATH)
 sudo docker exec -it clab-lab5-5-dx-advanced-vpc-gateway \
   vtysh -c "show bgp ipv4 unicast 10.100.0.0/22"
 
-# 3. Kill primary DX connection
-sudo docker stop clab-lab5-5-dx-advanced-aws-edge-1
+# 3. Silently drop traffic on the primary VIF
+sudo docker exec clab-lab5-5-dx-advanced-aws-edge-1 iptables -A INPUT -i eth1.100 -j DROP
+sudo docker exec clab-lab5-5-dx-advanced-aws-edge-1 iptables -A FORWARD -i eth1.100 -j DROP
+sudo docker exec clab-lab5-5-dx-advanced-aws-edge-1 iptables -A OUTPUT -o eth1.100 -j DROP
 
-# 4. Watch BGP reconverge (~30s, or <1s with BFD)
-watch -n2 "sudo docker exec clab-lab5-5-dx-advanced-on-prem-router \
-  vtysh -c 'show bgp summary'"
-
-# 5. Traffic flows via backup — confirm traceroute path changed
+# 4. Traffic flows via backup — confirm traceroute path changed
 sudo docker exec clab-lab5-5-dx-advanced-on-prem-router \
-  traceroute 10.0.0.10
+  traceroute -s 10.100.0.1 10.0.0.10
+
+# 5. Restore the primary
+sudo docker exec clab-lab5-5-dx-advanced-aws-edge-1 iptables -F
 ```
+
+**More experiments:** failover without BFD, link failure, AWS's local preference communities, and prefix limits are in the exercises at the end of `lab5.5-dx-advanced.clab.yml`.
 
 #### Lab 5.6 — ENI Simulation in VPC
 > 📋 [Learning objectives](learning-plan.md#lab-56-eni-simulation-in-vpc-context) · 🗺 [Topology](topologies.md#lab-56--eni-simulation-in-vpc)
@@ -716,13 +778,17 @@ sudo docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.3.100
 sudo docker exec clab-lab5-6-eni-vpc-db-primary \
   ip addr del 10.0.3.100/32 dev eth1
 
-# ENI reassociation: move floating IP to db-standby
+# Move the floating IP to db-standby and announce it
 sudo docker exec clab-lab5-6-eni-vpc-db-standby \
   ip addr add 10.0.3.100/32 dev eth1
+sudo docker exec clab-lab5-6-eni-vpc-db-standby \
+  arping -c2 -U -I eth1 10.0.3.100
 
-# App immediately reaches standby — no restart needed
+# App reaches standby — no restart needed
 sudo docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.3.100
 ```
+
+**More scenarios:** moving a whole ENI, security groups, and source/destination checks are in the exercises at the end of `lab5.6-eni-vpc.clab.yml`.
 
 ---
 
@@ -754,17 +820,19 @@ sudo docker exec -it clab-lab6-1-ecmp-on-prem-router \
 ```bash
 # Start iperf3 traffic with 8 parallel streams:
 sudo docker exec clab-lab6-1-ecmp-on-prem-router \
-  iperf3 -c 10.0.0.10 -t 30 -P 8
+  iperf3 -c 10.0.0.10 -B 10.100.0.1 -t 30 -P 8
 
 # In another terminal, watch per-interface packet counts:
 sudo docker exec clab-lab6-1-ecmp-on-prem-router \
   watch -n1 "ip -s link show eth1.100 && ip -s link show eth2.100"
 ```
 
+The lab sets `net.ipv4.fib_multipath_hash_policy=1` to hash on ports as well as IPs. With the Linux default of `0`, all eight streams would take the same path.
+
 **Key exercise — failover from ECMP to single path:**
 
 ```bash
-sudo docker stop clab-lab6-1-ecmp-aws-edge-1
+sudo docker exec clab-lab6-1-ecmp-aws-edge-1 ip link set eth1 down
 sudo docker exec clab-lab6-1-ecmp-on-prem-router \
   vtysh -c "show ip route 10.0.0.0/24"
 # Only one next-hop remains
@@ -773,7 +841,7 @@ sudo docker exec clab-lab6-1-ecmp-on-prem-router \
 #### Lab 6.2 — QoS & Traffic Shaping
 > 📋 [Learning objectives](learning-plan.md#lab-62-qos-and-traffic-shaping) · 🗺 [Topology](topologies.md#lab-62--qos--traffic-shaping)
 
-DSCP marking and HTB queuing at the CPE router simulating a rate-limited DX port.
+DSCP marking and HTB queuing at the CPE router simulating a rate-limited DX port. AWS Direct Connect has no managed QoS, so this is about protecting traffic on your own router before it reaches your DX port.
 
 ```bash
 sudo containerlab deploy -t lab6.2-qos.clab.yml
@@ -808,7 +876,7 @@ sudo docker exec clab-lab6-2-qos-on-prem-router \
 #### Lab 6.3 — Monitoring & Troubleshooting
 > 📋 [Learning objectives](learning-plan.md#lab-63-monitoring-and-troubleshooting) · 🗺 [Topology](topologies.md#lab-63--monitoring--troubleshooting)
 
-Intentionally broken Private VIF topology. Diagnose and fix deliberate faults. See `phase6/configs/FAULTS.md` for the answer key.
+Intentionally broken Private VIF topology. Diagnose and fix three deliberate faults, plus an optional fourth. See `phase6/configs/FAULTS.md` for the answer key.
 
 ```bash
 sudo containerlab deploy -t lab6.3-troubleshooting.clab.yml
@@ -833,6 +901,10 @@ sudo docker exec clab-lab6-3-troubleshoot-on-prem-router \
 sudo docker exec -it clab-lab6-3-troubleshoot-on-prem-router \
   vtysh -c "show bgp ipv4 unicast neighbors 169.254.100.2 advertised-routes"
 
+# Also look at the other side: the State/PfxRcd column can explain missing routes
+sudo docker exec -it clab-lab6-3-troubleshoot-aws-edge \
+  vtysh -c "show bgp summary"
+
 # Step 5 — Are routes reaching vpc-gw?
 sudo docker exec -it clab-lab6-3-troubleshoot-vpc-gw \
   vtysh -c "show ip route"
@@ -842,10 +914,12 @@ sudo docker exec -it clab-lab6-3-troubleshoot-aws-edge \
   tcpdump -i eth1.100 -n icmp
 ```
 
+Once BGP is healthy, test from the on-prem network: `ping -c3 -I 10.100.0.1 10.0.0.10`.
+
 #### Lab 6.4 — Advanced ENI Patterns
 > 📋 [Learning objectives](learning-plan.md#lab-64-advanced-eni-patterns) · 🗺 [Topology](topologies.md#lab-64--advanced-eni-patterns)
 
-Four concurrent scenarios: appliance cluster failover, per-ENI security isolation, Lambda-style shared ENI, and pod trunk ENI.
+Four concurrent scenarios: appliance cluster failover, per-ENI security isolation, several IPs on one ENI, and a trunk ENI with a VLAN per pod.
 
 ```bash
 sudo containerlab deploy -t lab6.4-advanced-eni.clab.yml
@@ -861,9 +935,11 @@ sudo docker exec clab-lab6-4-adv-eni-client ping -c3 10.0.3.100
 sudo docker exec clab-lab6-4-adv-eni-appliance-active \
   ip addr del 10.0.3.100/32 dev eth1
 
-# Promote standby:
+# Promote standby and announce the move:
 sudo docker exec clab-lab6-4-adv-eni-appliance-standby \
   ip addr add 10.0.3.100/32 dev eth1
+sudo docker exec clab-lab6-4-adv-eni-appliance-standby \
+  arping -c2 -U -I eth1 10.0.3.100
 
 # Client resumes with no config change:
 sudo docker exec clab-lab6-4-adv-eni-client ping -c3 10.0.3.100
@@ -872,22 +948,22 @@ sudo docker exec clab-lab6-4-adv-eni-client ping -c3 10.0.3.100
 **Scenario B — per-ENI security group enforcement:**
 
 ```bash
-# HTTP allowed on web ENI:
-sudo docker exec clab-lab6-4-adv-eni-client nc -zv 10.0.0.30 80
-# SSH blocked on web ENI:
-sudo docker exec clab-lab6-4-adv-eni-client nc -zv 10.0.0.30 22
+# Port 8000 allowed on web ENI:
+sudo docker exec clab-lab6-4-adv-eni-client nc -zv -w2 10.0.0.30 8000
+# Port 3306 is listening, but blocked on web ENI:
+sudo docker exec clab-lab6-4-adv-eni-client nc -zv -w2 10.0.0.30 3306
 ```
 
-**Scenario C — Lambda-style shared ENI:**
+**Scenario C — several IPs on one ENI:** This isn't how Lambda works. Lambda shares one Hyperplane ENI per subnet and security group combination across execution environments.
 
 ```bash
-# All four function IPs reachable:
+# All four IPs reachable:
 for ip in 51 52 53 54; do
   sudo docker exec clab-lab6-4-adv-eni-client ping -c1 10.0.1.$ip
 done
 ```
 
-**Scenario D — pod trunk ENI:**
+**Scenario D — trunk ENI:** This models EKS security groups for pods, which use a trunk ENI with a VLAN-tagged branch ENI per pod. By default, the EKS VPC CNI uses secondary IPs on ordinary ENIs instead.
 
 ```bash
 # Each pod IP on its own VLAN subinterface:
@@ -895,8 +971,8 @@ sudo docker exec clab-lab6-4-adv-eni-client ping -c1 10.0.1.61
 sudo docker exec clab-lab6-4-adv-eni-client ping -c1 10.0.1.62
 sudo docker exec clab-lab6-4-adv-eni-client ping -c1 10.0.1.63
 
-# View the VLAN subinterfaces simulating pod ENIs:
-sudo docker exec clab-lab6-4-adv-eni-eni-trunk-host ip addr show
+# Confirm the traffic is tagged (ping pod-1 from another terminal):
+sudo docker exec clab-lab6-4-adv-eni-eni-trunk-host tcpdump -c4 -i eth1 -n -e 'vlan 101'
 ```
 
 ---
@@ -920,9 +996,10 @@ Then reference this file in your `.clab.yml` bind mount.
 ### "Image not found" on deploy
 
 ```bash
-docker pull frrouting/frr:latest
-docker pull ghcr.io/hellt/network-multitool
+sudo docker images | grep networking-labs
 ```
+
+These are local images built by `setup-ubuntu.sh`. If they're missing, rerun it: `sudo ./setup-ubuntu.sh`.
 
 ### Container exited immediately after deploy
 
@@ -935,12 +1012,18 @@ sudo docker logs clab-<topo>-<node>
 - Can you ping the BGP peer IP? Check L3 connectivity first.
 - Do ASNs match on both sides?
 - Is bgpd enabled in the `daemons` file?
+
+### BGP is Established, but there are no routes
+
+- Does `show bgp summary` show `(Policy)`? eBGP needs a policy, or `no bgp ebgp-requires-policy`.
+- Is the next hop reachable? `show bgp ipv4 unicast <prefix>` marks it `inaccessible` if not.
+- Is the advertised prefix in the routing table? A `network` statement needs an exact match.
 - Check the FRR log: `sudo docker exec <node> cat /var/log/frr/bgpd.log`
 
 ### Slow BGP convergence after failure
 
-- Default BGP hold timer is 90 seconds. After a link failure, convergence takes up to 90s.
-- Add BFD to speed this up to sub-second: `neighbor <IP> bfd` in both routers' BGP config.
+- Default BGP hold timer is 90 seconds. If traffic stops silently while the link stays up, convergence can take up to 90s.
+- BFD detects this in about a second: enable `bfdd=yes` in the `daemons` file and add `neighbor <IP> bfd` on both routers. Lab 5.5 does this.
 
 ### Multipass VM ran out of disk
 

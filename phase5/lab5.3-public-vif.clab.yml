@@ -9,10 +9,14 @@
 # Traffic stays on your DX connection but uses public IP space.
 #
 # Key differences vs Private VIF:
-#   - Uses publicly routable IPs on both sides (not RFC1918)
-#   - Customer must own/advertise a public prefix (or use a /31 AWS provides)
-#   - AWS advertises its public service prefixes (huge list: ~5000+ prefixes)
-#   - Strict prefix filtering required (no default route, no bogons)
+#   - Peering uses public IPs (/30 or /31) you own or AWS allocates, not 169.254.x.x
+#   - The AWS side's ASN is always 7224 (lab: "local-as 7224" on aws-edge)
+#   - You advertise public prefixes that you own, and AWS verifies them
+#   - AWS advertises its public prefixes: a very long list (a handful here)
+#   - Traffic must be sourced from your advertised prefixes
+#
+# Simplification: one aws-edge router carries both VIFs in one routing table, so
+# prefix lists keep them apart. On real DX the two VIFs are fully separate.
 #
 # Topology (same physical path as 5.2, second VIF added):
 #
@@ -29,11 +33,12 @@ topology:
   nodes:
     on-prem-router:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - pub-configs/on-prem-pub.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         # Private VIF — VLAN 100
         - ip link add link eth1 name eth1.100 type vlan id 100
@@ -42,21 +47,22 @@ topology:
         # Public VIF — VLAN 200
         - ip link add link eth1 name eth1.200 type vlan id 200
         - ip link set eth1.200 up
-        - ip addr add 169.254.200.1/30 dev eth1.200
+        - ip addr add 198.51.100.1/30 dev eth1.200
         # Simulated on-prem private network
-        - ip addr add 10.100.0.0/24 dev lo
+        - ip addr add 10.100.0.1/24 dev lo
         # Simulated customer-owned PUBLIC prefix (you must own this in real DX)
-        - ip addr add 203.0.113.0/24 dev lo
+        - ip addr add 203.0.113.1/24 dev lo
         - ip link set lo up
         - sysctl -w net.ipv4.ip_forward=1
 
     aws-edge:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - pub-configs/aws-edge-pub.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip link set eth2 up
         - ip link set eth3 up
@@ -67,7 +73,7 @@ topology:
         # Public VIF termination
         - ip link add link eth1 name eth1.200 type vlan id 200
         - ip link set eth1.200 up
-        - ip addr add 169.254.200.2/30 dev eth1.200
+        - ip addr add 198.51.100.2/30 dev eth1.200
         # Links to VGW and public services router
         - ip addr add 10.200.0.1/30 dev eth2
         - ip addr add 10.200.1.1/30 dev eth3
@@ -76,11 +82,12 @@ topology:
     # Virtual Private Gateway (same as lab 5.2)
     vgw:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - configs/vpc-gateway.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip link set eth2 up
         - ip addr add 10.200.0.2/30 dev eth1
@@ -88,33 +95,33 @@ topology:
         - sysctl -w net.ipv4.ip_forward=1
 
     # Simulates AWS public service endpoints (S3, SQS, DynamoDB, etc.)
-    # In reality AWS advertises ~5000 prefixes on the public VIF.
-    # We simulate with a handful of representative "public" prefixes.
+    # We simulate AWS's long public prefix list with two prefixes.
     aws-public-svc:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - pub-configs/aws-public-svc.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip addr add 10.200.1.2/30 dev eth1
         # Simulated AWS public service IP blocks
-        # (real prefixes: 52.92.0.0/20 = S3, 52.94.0.0/22 = DynamoDB, etc.)
+        # (AWS publishes the real ranges in ip-ranges.json)
         - ip addr add 52.92.0.1/20 dev lo    # simulated S3 prefix
         - ip addr add 52.94.0.1/22 dev lo    # simulated DynamoDB prefix
         - ip link set lo up
         - sysctl -w net.ipv4.ip_forward=1
         # Simulate an S3-like HTTP endpoint
-        - python3 -m http.server 443 &
+        - sh -c "python3 -m http.server 8443 >/dev/null 2>&1 &"
 
     ec2:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.0.10/24 dev eth1
-        - ip route add default via 10.0.0.254
+        - ip route replace default via 10.0.0.254
 
   links:
     - endpoints: ["on-prem-router:eth1",  "aws-edge:eth1"]    # DX trunk (VLANs 100+200)
@@ -129,39 +136,50 @@ topology:
 #      docker exec -it clab-lab5-3-public-vif-on-prem-router \
 #        vtysh -c "show bgp summary"
 #    You should see TWO established neighbors:
-#      169.254.100.2  (private VIF)
-#      169.254.200.2  (public VIF)
+#      169.254.100.2  AS 64512  (private VIF)
+#      198.51.100.2   AS 7224   (public VIF)
 #
 # 2. Check what prefixes AWS is advertising on the PUBLIC VIF:
 #      docker exec -it clab-lab5-3-public-vif-on-prem-router \
-#        vtysh -c "show bgp ipv4 unicast neighbors 169.254.200.2 received-routes"
+#        vtysh -c "show bgp ipv4 unicast neighbors 198.51.100.2 received-routes"
 #    Should see: 52.92.0.0/20 and 52.94.0.0/22
 #
 # 3. Check what on-prem is advertising on the PUBLIC VIF:
 #      docker exec -it clab-lab5-3-public-vif-aws-edge \
-#        vtysh -c "show bgp ipv4 unicast neighbors 169.254.200.1 received-routes"
-#    Should see: 203.0.113.0/24 (customer public prefix)
+#        vtysh -c "show bgp ipv4 unicast neighbors 198.51.100.1 received-routes"
+#    Should see only 203.0.113.0/24 (customer public prefix)
 #
-# 4. Reach AWS public services from on-prem (via DX, not internet):
-#      docker exec clab-lab5-3-public-vif-on-prem-router ping 52.92.0.1
+# 4. Reach AWS public services over DX, sourced from your public prefix:
+#      docker exec clab-lab5-3-public-vif-on-prem-router ping -c3 -I 203.0.113.1 52.92.0.1
+#      docker exec clab-lab5-3-public-vif-on-prem-router nc -zv -w2 -s 203.0.113.1 52.92.0.1 8443
 #
-# 5. Private VIF still works — reach EC2:
-#      docker exec clab-lab5-3-public-vif-on-prem-router ping 10.0.0.10
+# 5. A private source cannot use the public VIF, as AWS has no route back to it:
+#      docker exec clab-lab5-3-public-vif-on-prem-router ping -c2 -W1 -I 10.100.0.1 52.92.0.1
 #
-# 6. SECURITY EXERCISE — prefix filtering on public VIF:
-#    On-prem should NOT advertise RFC1918 or default route on public VIF.
-#    Add a prefix-list filter on the public VIF neighbor:
+# 6. Private VIF still works — reach EC2:
+#      docker exec clab-lab5-3-public-vif-on-prem-router ping -c3 -I 10.100.0.1 10.0.0.10
 #
+# 7. SECURITY EXERCISE — why the outbound filter matters.
+#    Remove it and watch your private prefix leak onto the public VIF:
 #      docker exec -it clab-lab5-3-public-vif-on-prem-router vtysh
 #      conf t
-#      ip prefix-list PUBLIC-OUT permit 203.0.113.0/24
-#      ip prefix-list PUBLIC-OUT deny any
 #      router bgp 65001
 #       address-family ipv4 unicast
-#        neighbor 169.254.200.2 prefix-list PUBLIC-OUT out
+#        no neighbor 198.51.100.2 prefix-list PUBLIC-OUT out
 #      end
-#      clear bgp 169.254.200.2 soft out
+#      clear bgp 198.51.100.2 soft out
 #
-# 7. Verify: only 203.0.113.0/24 is sent, private prefixes are filtered:
+# 8. aws-edge now receives 10.100.0.0/24 on the public VIF:
 #      docker exec -it clab-lab5-3-public-vif-aws-edge \
-#        vtysh -c "show bgp ipv4 unicast neighbors 169.254.200.1 received-routes"
+#        vtysh -c "show bgp ipv4 unicast neighbors 198.51.100.1 received-routes"
+#    Its inbound filter still rejects it, as AWS would. Check the prefix is absent
+#    from "show bgp ipv4 unicast neighbors 198.51.100.1 routes".
+#
+# 9. Put the filter back:
+#      docker exec -it clab-lab5-3-public-vif-on-prem-router vtysh
+#      conf t
+#      router bgp 65001
+#       address-family ipv4 unicast
+#        neighbor 198.51.100.2 prefix-list PUBLIC-OUT out
+#      end
+#      clear bgp 198.51.100.2 soft out

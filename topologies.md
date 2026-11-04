@@ -15,7 +15,7 @@
 ### Lab 1.1 — First Topology
 > 📋 [Learning objectives](learning-plan.md#lab-11-environment-setup) · 📖 [Commands](README.md#lab-11--first-topology)
 
-Two hosts connected via a Linux bridge acting as a simple switch.
+Two hosts connected via a Linux bridge acting as a simple switch. Create the bridge on the VM host before deploying.
 
 ```mermaid
 graph LR
@@ -29,7 +29,7 @@ graph LR
 ### Lab 1.2 — L2 Connectivity
 > 📋 [Learning objectives](learning-plan.md#lab-12-layer-2-connectivity) · 📖 [Commands](README.md#lab-12--l2-connectivity)
 
-Three hosts on a shared Linux bridge. Explore MAC learning, ARP, and broadcast domains.
+Three hosts on a shared Linux bridge. Explore MAC learning, ARP, and broadcast domains. Create the bridge on the VM host before deploying.
 
 ```mermaid
 graph TD
@@ -150,7 +150,7 @@ graph TD
 ### Lab 3.3 — ENI Simulation
 > 📋 [Learning objectives](learning-plan.md#lab-33-virtual-network-interfaces-eni-concepts) · 📖 [Commands](README.md#lab-33--eni-simulation)
 
-Demonstrates multi-homing, floating IPs, and failover using Linux network namespaces.
+Demonstrates multi-homing, floating IPs, and moving an interface between network namespaces. Subnet-1 is a bridge inside `vpc-router`.
 
 ```mermaid
 graph LR
@@ -176,8 +176,8 @@ Two routers in separate autonomous systems exchange prefixes over an eBGP sessio
 
 ```mermaid
 graph LR
-    ra["router-a\nAS 65001\nlo: 192.168.1.0/24\nlink: 10.0.0.1/30"]
-    rb["router-b\nAS 65002\nlo: 172.16.0.0/24\nlink: 10.0.0.2/30"]
+    ra["router-a\nAS 65001\nlo: 192.168.1.1/24\nlink: 10.0.0.1/30"]
+    rb["router-b\nAS 65002\nlo: 172.16.0.1/24\nlink: 10.0.0.2/30"]
 
     ra <-->|"eBGP"| rb
 ```
@@ -189,9 +189,9 @@ Triangle of three ASes. `router-c` has two paths to `router-a` — used to explo
 
 ```mermaid
 graph TD
-    ra["router-a\nAS 65001\nlo: 192.168.1.0/24"]
+    ra["router-a\nAS 65001\nlo: 192.168.1.1/24"]
     rb["router-b\nAS 65002"]
-    rc["router-c\nAS 65003\nlo: 172.16.3.0/24"]
+    rc["router-c\nAS 65003\nlo: 172.16.3.1/24"]
 
     ra <-->|"eBGP\n10.0.12.x/30"| rb
     ra <-->|"eBGP\n10.0.13.x/30"| rc
@@ -254,12 +254,12 @@ graph LR
 ### Lab 5.3 — Public VIF
 > 📋 [Learning objectives](learning-plan.md#lab-53-public-virtual-interface) · 📖 [Commands](README.md#lab-53--public-vif)
 
-Adds a second VIF (VLAN 200) on the same trunk to reach AWS public service endpoints directly over DX.
+Adds a second VIF (VLAN 200) on the same trunk to reach AWS public service endpoints directly over DX. It peers using public IPs, and the AWS side is AS 7224.
 
 ```mermaid
 graph LR
     opr["on-prem-router\nAS 65001\npublic pfx: 203.0.113.0/24"]
-    ae["aws-edge\nAS 64512"]
+    ae["aws-edge\nAS 64512 (private VIF)\nAS 7224 (public VIF)"]
 
     subgraph PrivateVIF["Private VIF → VPC"]
         vgw(["vgw\n10.0.0.254/24"])
@@ -280,12 +280,12 @@ graph LR
 ### Lab 5.4 — Transit VIF (TGW)
 > 📋 [Learning objectives](learning-plan.md#lab-54-transit-virtual-interface-with-tgw) · 📖 [Commands](README.md#lab-54--transit-vif-tgw)
 
-A single DX connection reaches multiple VPCs via a Transit Gateway.
+A single DX connection reaches multiple VPCs via a Transit Gateway. On real DX, a transit VIF attaches to a Direct Connect gateway, whose BGP role `aws-edge` also plays here.
 
 ```mermaid
 graph LR
     opr["on-prem-router\nAS 65001\n10.100.0.0/22"]
-    ae["aws-edge\nAS 64512"]
+    ae["aws-edge\nDX router + DX gateway role\nAS 64512"]
     tgw(["Transit Gateway"])
 
     subgraph VPCA["VPC-A — 10.0.1.0/24"]
@@ -316,7 +316,7 @@ graph LR
 ### Lab 5.5 — Advanced DX: Redundant Connections
 > 📋 [Learning objectives](learning-plan.md#lab-55-advanced-dx-scenarios) · 📖 [Commands](README.md#lab-55--redundant-dx-connections)
 
-Active/passive failover across two DX links. The backup path uses AS-PATH prepending to be less preferred.
+Active/passive failover across two DX links with BFD. The backup path uses AS-PATH prepending to be less preferred.
 
 ```mermaid
 graph LR
@@ -350,7 +350,7 @@ graph TD
     ext["external-client\n10.0.1.50"]
 
     subgraph Public["Public Subnet — 10.0.1.0/24"]
-        nat["nat-instance\npublic: 10.0.1.10\nEIP: 10.0.1.100"]
+        nat["nat-instance\npublic: 10.0.1.10\napp: 10.0.2.10\nfloating: 10.0.1.100"]
     end
 
     subgraph App["App Subnet — 10.0.2.0/24"]
@@ -362,9 +362,13 @@ graph TD
         dbs["db-standby\n10.0.3.20"]
     end
 
-    ext --> nat
-    nat --> app
-    app --> dbp
+    vr(["vpc-router\none bridge per subnet"])
+
+    ext --> vr
+    nat --- vr
+    app --- vr
+    vr --> dbp
+    vr --> dbs
     dbp -.->|"failover"| dbs
 ```
 
@@ -404,7 +408,7 @@ graph LR
     ae["aws-endpoint\n10.0.0.10"]
 
     oph -->|"unmarked traffic"| opr
-    opr -->|"EF / AF31 / AF21 / CS0"| ae
+    opr -->|"EF / AF31 / default queues"| ae
 ```
 
 ### Lab 6.3 — Monitoring & Troubleshooting
@@ -426,7 +430,7 @@ graph LR
 ### Lab 6.4 — Advanced ENI Patterns
 > 📋 [Learning objectives](learning-plan.md#lab-64-advanced-eni-patterns) · 📖 [Commands](README.md#lab-64--advanced-eni-patterns)
 
-Four concurrent scenarios: appliance cluster failover, per-ENI security isolation, Lambda-style shared ENI, and pod trunk ENI.
+Four concurrent scenarios: appliance cluster failover, per-ENI security isolation, several IPs on one ENI, and a trunk ENI with a VLAN per pod.
 
 ```mermaid
 graph TD
@@ -443,11 +447,11 @@ graph TD
         app["app-server\nweb ENI: 10.0.0.30\napp ENI: 10.0.1.30\ndb  ENI: 10.0.2.30"]
     end
 
-    subgraph SharedENI["Lambda-style Shared ENI"]
-        leh["lambda-eni-host\n10.0.1.50–54/32"]
+    subgraph SharedENI["Several IPs on One ENI"]
+        leh["shared-eni-host\n10.0.1.50–54/32"]
     end
 
-    subgraph TrunkENI["Pod Trunk ENI"]
+    subgraph TrunkENI["Trunk ENI"]
         etnh["eni-trunk-host\nVLAN 101–103\npods: .61 / .62 / .63"]
     end
 
@@ -456,5 +460,5 @@ graph TD
     asby -->|"HA + mgmt"| vr
     app -->|"web / app / db ENIs"| vr
     leh -->|"app subnet"| vr
-    etnh -->|"trunked VLANs"| vr
+    etnh -->|"VLANs 101–103"| vr
 ```

@@ -14,7 +14,7 @@
 ./setup-multipass.sh
 
 # Copy lab files into the VM
-multipass transfer -r ./networking-labs clab:/home/ubuntu/
+multipass transfer -r . clab:/home/ubuntu/networking-labs
 
 # Access the VM
 multipass shell clab
@@ -215,9 +215,9 @@ show running-config                                 ! current active config
 | --- | --- |
 | `Idle` | BGP disabled or interface down |
 | `Connect` | TCP SYN sent, waiting for reply |
-| `Active` | TCP not connecting — wrong IP, ACL, or peer not running |
+| `Active` | TCP not connecting — wrong IP, ACL, peer not running, or peer rejecting us (wrong ASN) |
 | `OpenSent` | TCP connected, OPEN message sent |
-| `OpenConfirm` | OPEN received — often ASN mismatch if stuck here |
+| `OpenConfirm` | OPEN received and accepted, waiting for KEEPALIVE |
 | `Established` | ✅ Session up, exchanging routes |
 
 ### Basic BGP Configuration
@@ -358,11 +358,13 @@ Work through these in order — stop at the first failure:
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| Stuck in `Active` | TCP not connecting | Verify peer IP, check interface is up, try `ping <peer>` |
+| Stuck in `Active` | TCP not connecting, or the peer rejected us | Verify peer IP and ASNs, check interface is up, try `ping <peer>` |
 | Stuck in `OpenSent` | Peer not responding | Check peer has FRR running — `docker logs <node>` |
-| Resets at `OpenConfirm` | ASN mismatch | Confirm `remote-as` matches the peer's actual AS number |
-| `Established` but no routes | Missing `activate` or `network` | Check address-family config on both sides |
-| Routes installed, ping fails | IP forwarding off | `sysctl -w net.ipv4.ip_forward=1` on the router |
+| Keeps resetting after `OpenSent` | ASN mismatch | Confirm `remote-as` matches the peer's actual AS number |
+| `Established`, `(Policy)` in summary | RFC 8212: eBGP has no policy | Apply route-maps, or `no bgp ebgp-requires-policy` |
+| `Established`, route `inaccessible` | Next hop unreachable | Add IGP, or `next-hop-self` (`force` on a route reflector) |
+| `Established`, nothing advertised | `network` has no exact match in the RIB | Fix the mask, or add the prefix to loopback |
+| Routes installed, ping fails | IP forwarding off, or source address not routed | `sysctl -w net.ipv4.ip_forward=1` on the router; `ping -I <lan-ip>` |
 | Prefix not advertised | Not in RIB | Add the IP to loopback so the `network` statement matches |
 
 ```bash
@@ -377,11 +379,12 @@ docker          logs <router>
 ### Direct Connect / Private VIF not working?
 
 1. **VLAN subinterface up?** `ip link show eth1.100` — must be `UP`
-2. **BGP peer reachable?** `ping 169.254.x.x` — link-local, must always work if wired correctly
+2. **BGP peer reachable?** `ping <peer-ip>` — on the same subnet, so must work if wired correctly
 3. **VLAN ID matches both ends?** Customer and AWS side must use identical VLAN
-4. **ASNs correct?** Customer = your AS, AWS side = 64512 (reserved private ASN)
+4. **ASNs correct?** Customer = your AS. AWS side = the VGW or DX gateway's ASN (64512 by default in these labs), or 7224 on a public VIF
 5. **Prefix in RIB?** `ip addr show lo` — loopback must carry the advertised prefix
 6. **iBGP next-hop reachable?** If VGW cannot reach on-prem next-hop, add `next-hop-self` on the AWS edge
+7. **Pinging from the router?** Source it from the LAN: `ping -I 10.100.0.1 <vpc-ip>`. AWS has no route back to a `169.254.x.x` peering address
 
 ---
 
@@ -390,11 +393,12 @@ docker          logs <router>
 ### Phase 1–2: L2 and VLANs
 
 ```bash
-# Deploy
+# Create the bridge, then deploy (containerlab doesn't create bridges)
+sudo ip link add bridge1 type bridge && sudo ip link set bridge1 up
 sudo containerlab deploy -t lab1.1-first-topology.clab.yml
 
 # View MAC table from VM host (not inside a container)
-bridge fdb show
+bridge fdb show br bridge1
 
 # Prove VLAN isolation — eng1 should see NO ARP from sales1
 docker exec -it clab-lab2-1-vlans-eng1 tcpdump -i eth1 -n arp &
@@ -407,10 +411,11 @@ docker exec     clab-lab2-1-vlans-sales1 ping -c3 10.10.0.2
 # Traceroute confirms inter-VLAN routing hop through the router
 docker exec clab-lab3-1-intervlan-host-v10 traceroute 10.20.0.1
 
-# Floating IP failover (simulates ENI reassociation)
+# Floating IP failover (simulates reassigning a secondary private IP)
 docker exec clab-lab3-3-eni-instance-a ip addr add 172.16.1.50/32 dev eth1
 docker exec clab-lab3-3-eni-instance-a ip addr del 172.16.1.50/32 dev eth1
 docker exec clab-lab3-3-eni-instance-b ip addr add 172.16.1.50/32 dev eth1
+docker exec clab-lab3-3-eni-instance-b arping -c2 -U -I eth1 172.16.1.50
 ```
 
 ### Phase 4: BGP
@@ -430,16 +435,19 @@ docker exec -it clab-lab4-2-bgp-attributes-router-c \
 # Verify Private VIF BGP session and trace the full DX path
 docker exec -it clab-lab5-2-private-vif-on-prem-router \
   vtysh -c "show bgp summary"
-docker exec clab-lab5-2-private-vif-on-prem-router traceroute 10.0.0.10
+docker exec clab-lab5-2-private-vif-on-prem-router traceroute -s 10.100.0.1 10.0.0.10
 
-# Dual DX failover — kill primary, watch convergence
-docker stop clab-lab5-5-dx-advanced-aws-edge-1
+# Dual DX failover — silently drop the primary, watch convergence
+docker exec clab-lab5-5-dx-advanced-aws-edge-1 iptables -A INPUT -i eth1.100 -j DROP
+docker exec clab-lab5-5-dx-advanced-aws-edge-1 iptables -A FORWARD -i eth1.100 -j DROP
+docker exec clab-lab5-5-dx-advanced-aws-edge-1 iptables -A OUTPUT -o eth1.100 -j DROP
 watch -n2 "docker exec clab-lab5-5-dx-advanced-on-prem-router \
   vtysh -c 'show bgp summary'"
 
 # Database failover via floating IP (lab5.6)
 docker exec clab-lab5-6-eni-vpc-db-primary  ip addr del 10.0.3.100/32 dev eth1
 docker exec clab-lab5-6-eni-vpc-db-standby  ip addr add 10.0.3.100/32 dev eth1
+docker exec clab-lab5-6-eni-vpc-db-standby  arping -c2 -U -I eth1 10.0.3.100
 ```
 
 ### Phase 6: Advanced
@@ -448,7 +456,7 @@ docker exec clab-lab5-6-eni-vpc-db-standby  ip addr add 10.0.3.100/32 dev eth1
 # ECMP — verify both paths and watch traffic distribute
 docker exec -it clab-lab6-1-ecmp-on-prem-router \
   vtysh -c "show ip route 10.0.0.0/24"
-docker exec clab-lab6-1-ecmp-on-prem-router iperf3 -c 10.0.0.10 -t 30 -P 8 &
+docker exec clab-lab6-1-ecmp-on-prem-router iperf3 -c 10.0.0.10 -B 10.100.0.1 -t 30 -P 8 &
 watch -n1 "docker exec clab-lab6-1-ecmp-on-prem-router ip -s link show eth1.100"
 
 # QoS — view HTB class statistics during congestion
@@ -467,13 +475,10 @@ docker exec -it clab-lab6-3-troubleshoot-on-prem-router \
 # Save a running FRR config out to a local file
 docker exec <container> vtysh -c "show running-config" > saved.conf
 
-# Restart a single container (re-runs its exec startup commands)
-docker restart clab-<topo>-<node>
-
-# Time how long BGP convergence takes after a failure
-date && docker stop clab-<topo>-<edge> && \
-  watch -n0.5 "docker exec clab-<topo>-<router> \
-    vtysh -c 'show bgp summary' | grep -E 'Neighbor|[0-9]+\.[0-9]+\.[0-9]+'"
+# Simulate a link failure and watch BGP converge
+# (avoid docker stop/restart: containerlab links don't survive them, so redeploy instead)
+docker exec clab-<topo>-<edge> ip link set eth1 down
+watch -n0.5 "docker exec clab-<topo>-<router> vtysh -c 'show bgp summary'"
 
 # Find a container name by partial node name (when you forget the full name)
 docker ps --filter "label=containerlab" --format "{{.Names}}" | grep <partial-name>
@@ -481,7 +486,6 @@ docker ps --filter "label=containerlab" --format "{{.Names}}" | grep <partial-na
 # Check disk space inside the VM (containers consume storage)
 df -h
 
-# Pull fresh container images
-docker pull frrouting/frr:latest
-docker pull ghcr.io/hellt/network-multitool
+# Check the lab images exist (setup-ubuntu.sh builds them)
+docker images | grep networking-labs
 ```

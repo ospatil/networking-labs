@@ -1,5 +1,9 @@
 # Lab 1.2 — Layer 2 Connectivity
 # 3 hosts on a Linux bridge. Explore MACs, ARP, tcpdump.
+#
+# Containerlab does not create bridges, so create this one on the VM host first:
+#   sudo ip link add sw1 type bridge && sudo ip link set sw1 up
+#
 # Deploy: sudo containerlab deploy -t lab1.2-l2-connectivity.clab.yml
 
 name: lab1-2-l2-connectivity
@@ -11,22 +15,25 @@ topology:
 
     host1:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.0.0.1/24 dev eth1
         - ip link set eth1 up
 
     host2:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.0.0.2/24 dev eth1
         - ip link set eth1 up
 
     host3:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.0.0.3/24 dev eth1
         - ip link set eth1 up
 
@@ -47,8 +54,7 @@ topology:
 #      ip neigh show
 #
 # 3. View MAC table on the Linux bridge (run on the VM host):
-#      bridge fdb show dev br-lab1-2-l2-connectivity
-#      (Note: bridge name matches topology name)
+#      bridge fdb show br sw1
 #
 # 4. Capture ARP broadcast from host2 while host1 pings host3:
 #      docker exec -it clab-lab1-2-l2-connectivity-host2 bash
@@ -56,3 +62,7 @@ topology:
 #
 # 5. Key observation: ARP requests are BROADCAST — all hosts see them.
 #    ARP replies are UNICAST — only the requester sees them.
+#
+# 6. When done, destroy the lab and remove the bridge:
+#      sudo containerlab destroy -t lab1.2-l2-connectivity.clab.yml
+#      sudo ip link del sw1

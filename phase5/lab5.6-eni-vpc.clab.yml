@@ -16,127 +16,175 @@ name: lab5-6-eni-vpc
 topology:
   nodes:
     # ── VPC Router (simulates AWS VPC routing) ─────────────────
+    # Each subnet is a bridge with one port per attached instance.
     vpc-router:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - sysctl -w net.ipv4.ip_forward=1
+        - ip link add name br-public type bridge
+        - ip link add name br-app type bridge
+        - ip link add name br-db type bridge
+        - ip link set eth1 master br-public
+        - ip link set eth2 master br-public
+        - ip link set eth3 master br-app
+        - ip link set eth4 master br-app
+        - ip link set eth5 master br-db
+        - ip link set eth6 master br-db
         - ip link set eth1 up
         - ip link set eth2 up
         - ip link set eth3 up
-        # Each interface is a subnet gateway
-        - ip addr add 10.0.1.254/24 dev eth1   # Public subnet
-        - ip addr add 10.0.2.254/24 dev eth2   # App subnet
-        - ip addr add 10.0.3.254/24 dev eth3   # DB subnet
+        - ip link set eth4 up
+        - ip link set eth5 up
+        - ip link set eth6 up
+        - ip link set br-public up
+        - ip link set br-app up
+        - ip link set br-db up
+        # Each bridge is a subnet gateway
+        - ip addr add 10.0.1.254/24 dev br-public
+        - ip addr add 10.0.2.254/24 dev br-app
+        - ip addr add 10.0.3.254/24 dev br-db
 
     # ── NAT / Bastion Host (2 ENIs: public + app subnet) ───────
     nat-instance:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip link set eth1 up
         - ip link set eth2 up
         # ENI-1: public subnet
         - ip addr add 10.0.1.10/24 dev eth1
-        - ip route add default via 10.0.1.254
+        - ip route replace default via 10.0.1.254
         # ENI-2: app subnet (for routing between subnets)
         - ip addr add 10.0.2.10/24 dev eth2
         - sysctl -w net.ipv4.ip_forward=1
-        # Simulate Elastic IP (10.0.1.100 floats to this instance)
+        # Floating secondary private IP (10.0.1.100 starts on this instance)
         - ip addr add 10.0.1.100/32 dev eth1
 
     # ── App Server (ENI in app subnet) ─────────────────────────
     app-server:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.2.20/24 dev eth1
-        - ip route add default via 10.0.2.254
-        - ip route add 10.0.1.0/24 via 10.0.2.254
-        - ip route add 10.0.3.0/24 via 10.0.2.254
+        - ip route replace default via 10.0.2.254
 
     # ── DB Primary (ENI in db subnet) ──────────────────────────
     db-primary:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.3.10/24 dev eth1
-        - ip route add default via 10.0.3.254
+        - ip route replace default via 10.0.3.254
         # "Floating DB IP" — starts on db-primary
-        # Simulates RDS / database cluster floating endpoint
         - ip addr add 10.0.3.100/32 dev eth1
+        # Something listening on the Postgres port for the security group exercise
+        - sh -c "python3 -m http.server 5432 >/dev/null 2>&1 &"
 
     # ── DB Standby (ENI in db subnet, ready for failover) ──────
     db-standby:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.3.20/24 dev eth1
-        - ip route add default via 10.0.3.254
+        - ip route replace default via 10.0.3.254
 
     # ── External client ────────────────────────────────────────
     external-client:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.1.50/24 dev eth1
-        - ip route add default via 10.0.1.254
-        - ip route add 10.0.2.0/24 via 10.0.1.254
-        - ip route add 10.0.3.0/24 via 10.0.1.254
+        - ip route replace default via 10.0.1.254
 
   links:
-    # Public subnet (eth1 of vpc-router)
+    # Public subnet
     - endpoints: ["nat-instance:eth1",     "vpc-router:eth1"]
-    - endpoints: ["external-client:eth1",  "vpc-router:eth1"]
-    # App subnet (eth2 of vpc-router)
-    - endpoints: ["nat-instance:eth2",     "vpc-router:eth2"]
-    - endpoints: ["app-server:eth1",       "vpc-router:eth2"]
-    # DB subnet (eth3 of vpc-router)
-    - endpoints: ["db-primary:eth1",       "vpc-router:eth3"]
-    - endpoints: ["db-standby:eth1",       "vpc-router:eth3"]
+    - endpoints: ["external-client:eth1",  "vpc-router:eth2"]
+    # App subnet
+    - endpoints: ["nat-instance:eth2",     "vpc-router:eth3"]
+    - endpoints: ["app-server:eth1",       "vpc-router:eth4"]
+    # DB subnet
+    - endpoints: ["db-primary:eth1",       "vpc-router:eth5"]
+    - endpoints: ["db-standby:eth1",       "vpc-router:eth6"]
 
 # -------------------------------------------------------------
 # EXERCISES — ENI Patterns & Failover
 # -------------------------------------------------------------
 #
 # SCENARIO A: Normal traffic flow (3-tier app)
-# 1. External client → NAT instance → App server:
-#      docker exec clab-lab5-6-eni-vpc-external-client ping 10.0.2.20
+# 1. External client → app server, routed by the VPC router:
+#      docker exec clab-lab5-6-eni-vpc-external-client ping -c3 10.0.2.20
 #
 # 2. App server → Database (via floating IP):
-#      docker exec clab-lab5-6-eni-vpc-app-server ping 10.0.3.100
+#      docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.3.100
 #    Notice it hits db-primary (10.0.3.10)
 #
-# SCENARIO B: Database failover (ENI floating IP movement)
+# SCENARIO B: Database failover (floating IP movement)
 # 3. Simulate db-primary failure — remove floating IP:
 #      docker exec clab-lab5-6-eni-vpc-db-primary \
 #        ip addr del 10.0.3.100/32 dev eth1
 #
-# 4. Assign floating IP to db-standby (ENI reassociation):
+# 4. Assign floating IP to db-standby and announce it with a gratuitous ARP:
 #      docker exec clab-lab5-6-eni-vpc-db-standby \
 #        ip addr add 10.0.3.100/32 dev eth1
+#      docker exec clab-lab5-6-eni-vpc-db-standby \
+#        arping -c2 -U -I eth1 10.0.3.100
 #
-# 5. App server immediately reaches new DB — no DNS change needed:
-#      docker exec clab-lab5-6-eni-vpc-app-server ping 10.0.3.100
+# 5. App server reaches the new DB — no DNS change needed:
+#      docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.3.100
 #    Now hits db-standby (10.0.3.20)
 #
-# SCENARIO C: Elastic IP reassignment (NAT failover)
-# 6. Move Elastic IP 10.0.1.100 to a new instance:
-#      docker exec clab-lab5-6-eni-vpc-nat-instance \
-#        ip addr del 10.0.1.100/32 dev eth1
-#      docker exec clab-lab5-6-eni-vpc-external-client \
-#        ip addr add 10.0.1.100/32 dev eth1
-#    The "Elastic IP" is now on external-client.
+# SCENARIO C: Whole-ENI failover (MAC and IP move together, run on the VM host)
+# 6. Create an "ENI" in the DB subnet and attach it to db-primary:
+#      PID_R=$(sudo docker inspect -f '{{.State.Pid}}' clab-lab5-6-eni-vpc-vpc-router)
+#      PID_P=$(sudo docker inspect -f '{{.State.Pid}}' clab-lab5-6-eni-vpc-db-primary)
+#      PID_S=$(sudo docker inspect -f '{{.State.Pid}}' clab-lab5-6-eni-vpc-db-standby)
+#      sudo ip link add eni-db type veth peer name eni-db-br
+#      sudo ip link set eni-db-br netns $PID_R
+#      sudo nsenter -t $PID_R -n ip link set eni-db-br master br-db
+#      sudo nsenter -t $PID_R -n ip link set eni-db-br up
+#      sudo ip link set eni-db netns $PID_P
+#      sudo nsenter -t $PID_P -n ip addr add 10.0.3.200/24 dev eni-db
+#      sudo nsenter -t $PID_P -n ip link set eni-db up
+#      docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.3.200
+#
+# 7. Move it to db-standby. The MAC does not change, so no ARP update is needed:
+#      sudo nsenter -t $PID_P -n ip link set eni-db netns $PID_S
+#      sudo nsenter -t $PID_S -n ip addr add 10.0.3.200/24 dev eni-db
+#      sudo nsenter -t $PID_S -n ip link set eni-db up
+#      docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.3.200
 #
 # SCENARIO D: Security group simulation
-# 7. Block DB port from app-server (iptables = security group):
+# 8. Before the rule, the DB port is open:
+#      docker exec clab-lab5-6-eni-vpc-app-server nc -zv -w2 10.0.3.10 5432
+#
+# 9. Block the DB port from app-server (iptables stands in for a security group):
 #      docker exec clab-lab5-6-eni-vpc-db-primary \
 #        iptables -A INPUT -s 10.0.2.20 -p tcp --dport 5432 -j DROP
 #
-# 8. Allow ICMP but block TCP — shows per-protocol SG rules:
-#      docker exec clab-lab5-6-eni-vpc-app-server ping 10.0.3.10    # still works
-#      docker exec clab-lab5-6-eni-vpc-app-server nc -zv 10.0.3.10 5432  # blocked
+# 10. ICMP still works, TCP 5432 does not — shows per-protocol rules:
+#      docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.3.10
+#      docker exec clab-lab5-6-eni-vpc-app-server nc -zv -w2 10.0.3.10 5432
+#    Differences from AWS: security groups are allow-only and stateful, while
+#    this DROP rule is a stateless deny.
+#
+# SCENARIO E: Source/destination check
+# EC2 drops traffic an instance forwards unless source/dest check is disabled,
+# which NAT and appliance instances need. A FORWARD DROP rule stands in for it.
+# 11. Send app-server's traffic for the client through the NAT instance:
+#      docker exec clab-lab5-6-eni-vpc-app-server ip route add 10.0.1.50/32 via 10.0.2.10
+#      docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.1.50    # works
+#
+# 12. Source/dest check ON — forwarding stops:
+#      docker exec clab-lab5-6-eni-vpc-nat-instance iptables -A FORWARD -j DROP
+#      docker exec clab-lab5-6-eni-vpc-app-server ping -c3 -W1 10.0.1.50    # fails
+#
+# 13. Source/dest check OFF — forwarding resumes:
+#      docker exec clab-lab5-6-eni-vpc-nat-instance iptables -D FORWARD -j DROP
+#      docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.1.50

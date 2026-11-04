@@ -9,8 +9,9 @@ topology:
     # L2 switch with trunk uplink to router
     sw1:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link add name br0 type bridge vlan_filtering 1
         - ip link set br0 up
         # Access ports
@@ -29,8 +30,9 @@ topology:
     # FRR router with 802.1Q subinterfaces
     router1:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         # Create VLAN subinterfaces on the trunk link
         - ip link add link eth1 name eth1.10 type vlan id 10
         - ip link add link eth1 name eth1.20 type vlan id 20
@@ -45,19 +47,19 @@ topology:
 
     host-v10:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip addr add 10.10.0.1/24 dev eth1
         - ip link set eth1 up
-        - ip route add default via 10.10.0.254
+        - ip route replace default via 10.10.0.254
 
     host-v20:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip addr add 10.20.0.1/24 dev eth1
         - ip link set eth1 up
-        - ip route add default via 10.20.0.254
+        - ip route replace default via 10.20.0.254
 
   links:
     - endpoints: ["host-v10:eth1",  "sw1:eth1"]
@@ -71,7 +73,8 @@ topology:
 # 1. Ping across VLANs (now works via router!):
 #      docker exec clab-lab3-1-intervlan-host-v10 ping 10.20.0.1
 #
-# 2. Trace the path — notice it goes through 10.10.0.254 (router):
+# 2. Trace the path — two hops: the router (10.10.0.254), then the destination.
+#    The L2 switch never appears, because it does not touch the IP header:
 #      docker exec clab-lab3-1-intervlan-host-v10 traceroute 10.20.0.1
 #
 # 3. View routing table on router1:

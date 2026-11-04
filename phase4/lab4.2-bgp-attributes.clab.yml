@@ -20,26 +20,28 @@ topology:
   nodes:
     router-a:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - router-a.conf:/etc/frr/frr.conf
         - daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up   # link to router-b
         - ip link set eth2 up   # link to router-c
         - ip addr add 10.0.12.1/30 dev eth1
         - ip addr add 10.0.13.1/30 dev eth2
-        - ip addr add 192.168.1.0/24 dev lo
+        - ip addr add 192.168.1.1/24 dev lo
         - ip link set lo up
         - sysctl -w net.ipv4.ip_forward=1
 
     router-b:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - router-b.conf:/etc/frr/frr.conf
         - daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up   # link to router-a
         - ip link set eth2 up   # link to router-c
         - ip addr add 10.0.12.2/30 dev eth1
@@ -48,16 +50,17 @@ topology:
 
     router-c:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - router-c.conf:/etc/frr/frr.conf
         - daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up   # link to router-a (direct path)
         - ip link set eth2 up   # link to router-b
         - ip addr add 10.0.13.2/30 dev eth1
         - ip addr add 10.0.23.2/30 dev eth2
-        - ip addr add 172.16.3.0/24 dev lo
+        - ip addr add 172.16.3.1/24 dev lo
         - ip link set lo up
         - sysctl -w net.ipv4.ip_forward=1
 
@@ -135,4 +138,33 @@ topology:
 #       address-family ipv4 unicast
 #        neighbor 10.0.23.1 route-map FILTER-BY-COMMUNITY out
 #      end
-#    Result: router-c loses the path via router-b entirely!
+#      clear bgp ipv4 unicast 10.0.12.1 soft in
+#      clear bgp ipv4 unicast 10.0.23.2 soft out
+#    Result: only routes tagged 65001:100 reach router-c through router-b.
+#    Check: untag it on router-a ("no neighbor 10.0.12.2 route-map TAG-ROUTES out",
+#    then "clear bgp ipv4 unicast 10.0.12.2 soft out") and router-c loses that path.
+#
+# EXPERIMENT D — MED (only a tie-breaker, after LOCAL_PREF and AS-PATH)
+# Redeploy first so A–C's changes are gone. MED is normally compared only between
+# paths from the same neighbouring AS, so this triangle needs always-compare-med,
+# and the AS-PATHs must tie.
+# 9. Make the AS-PATHs equal length, and give the direct path a worse (higher) MED:
+#      docker exec -it clab-lab4-2-bgp-attributes-router-a vtysh
+#      conf t
+#      route-map TO-C permit 10
+#       set as-path prepend 65001
+#       set metric 200
+#      router bgp 65001
+#       address-family ipv4 unicast
+#        neighbor 10.0.13.2 route-map TO-C out
+#      end
+#      clear bgp ipv4 unicast 10.0.13.2 soft out
+#
+# 10. On router-c, enable the comparison. The lower MED wins (no MED counts as 0),
+#     so the path via router-b is now best:
+#      docker exec -it clab-lab4-2-bgp-attributes-router-c vtysh
+#      conf t
+#      router bgp 65003
+#       bgp always-compare-med
+#      end
+#      show bgp ipv4 unicast 192.168.1.0/24

@@ -9,26 +9,28 @@ topology:
     # Router in AS 65001 — "On-premises network"
     router-a:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - router-a-frr.conf:/etc/frr/frr.conf
         - daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.0.0.1/30 dev eth1       # link to router-b
-        - ip addr add 192.168.1.0/24 dev lo        # simulated on-prem network
+        - ip addr add 192.168.1.1/24 dev lo        # simulated on-prem network
         - ip link set eth1 up
         - ip link set lo up
 
     # Router in AS 65002 — "AWS side"
     router-b:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - router-b-frr.conf:/etc/frr/frr.conf
         - daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.0.0.2/30 dev eth1       # link to router-a
-        - ip addr add 172.16.0.0/24 dev lo        # simulated VPC network
+        - ip addr add 172.16.0.1/24 dev lo        # simulated VPC network
         - ip link set eth1 up
         - ip link set lo up
 
@@ -36,8 +38,7 @@ topology:
     - endpoints: ["router-a:eth1", "router-b:eth1"]
 
 # -------------------------------------------------------------
-# CONFIG FILES (create these alongside the .clab.yml)
-# See router-a-frr.conf and router-b-frr.conf below.
+# CONFIG FILES: router-a-frr.conf and router-b-frr.conf, next to this file.
 # -------------------------------------------------------------
 #
 # EXERCISES
@@ -52,7 +53,9 @@ topology:
 #      docker exec -it clab-lab4-1-bgp-basic-router-a vtysh -c "show ip route"
 #
 # 4. Verify end-to-end reachability across ASes:
-#      docker exec clab-lab4-1-bgp-basic-router-a ping 172.16.0.0
+#      docker exec clab-lab4-1-bgp-basic-router-a ping -c3 -I 192.168.1.1 172.16.0.1
+#    -I sets the source to the loopback. The default source, 10.0.0.1, works here
+#    too because it is on the shared link, but Phase 5 needs this habit.
 #
 # 5. Check neighbor details (AS path, capabilities):
 #      docker exec -it clab-lab4-1-bgp-basic-router-a \
@@ -61,3 +64,14 @@ topology:
 # 6. Watch BGP updates in real time:
 #      docker exec -it clab-lab4-1-bgp-basic-router-a \
 #        vtysh -c "debug bgp updates"
+#
+# 7. RFC 8212 — eBGP needs a policy unless you opt out. The configs opt out with
+#    "no bgp ebgp-requires-policy". Turn it back on and watch routes disappear
+#    while the session stays Established:
+#      docker exec -it clab-lab4-1-bgp-basic-router-a vtysh
+#      conf t
+#      router bgp 65001
+#       bgp ebgp-requires-policy
+#      end
+#      clear bgp ipv4 unicast 10.0.0.2 soft
+#      show bgp summary      ! State/PfxRcd and PfxSnt show (Policy)

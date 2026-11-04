@@ -8,8 +8,9 @@ topology:
   nodes:
     sw1:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link add name br0 type bridge vlan_filtering 1
         - ip link set br0 up
         - ip link set eth1 master br0
@@ -28,8 +29,9 @@ topology:
 
     sw2:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link add name br0 type bridge vlan_filtering 1
         - ip link set br0 up
         - ip link set eth1 master br0
@@ -49,30 +51,34 @@ topology:
     # Hosts on sw1
     host-sw1-v10:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.10.0.11/24 dev eth1
         - ip link set eth1 up
 
     host-sw1-v20:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.20.0.11/24 dev eth1
         - ip link set eth1 up
 
     # Hosts on sw2
     host-sw2-v10:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.10.0.22/24 dev eth1
         - ip link set eth1 up
 
     host-sw2-v20:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 10.20.0.22/24 dev eth1
         - ip link set eth1 up
 

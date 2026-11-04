@@ -21,11 +21,12 @@ topology:
   nodes:
     on-prem-router:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - configs/on-prem-ecmp.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip link set eth2 up
         - ip link add link eth1 name eth1.100 type vlan id 100
@@ -34,17 +35,21 @@ topology:
         - ip link set eth2.100 up
         - ip addr add 169.254.10.1/30 dev eth1.100
         - ip addr add 169.254.20.1/30 dev eth2.100
-        - ip addr add 10.100.0.0/24 dev lo
+        - ip addr add 10.100.0.1/24 dev lo
         - ip link set lo up
         - sysctl -w net.ipv4.ip_forward=1
+        # Hash on ports as well as IPs. The default (0) uses IPs only, so every
+        # flow between two hosts would take the same path.
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
 
     aws-edge-1:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - configs/aws-edge-1-ecmp.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip link set eth2 up
         - ip link add link eth1 name eth1.100 type vlan id 100
@@ -55,11 +60,12 @@ topology:
 
     aws-edge-2:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - configs/aws-edge-2-ecmp.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip link set eth2 up
         - ip link add link eth1 name eth1.100 type vlan id 100
@@ -70,11 +76,12 @@ topology:
 
     vpc-gw:
       kind: linux
-      image: frrouting/frr:latest
+      image: networking-labs/frr:10.5.5
       binds:
         - configs/vpc-gw-ecmp.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip link set eth1 up
         - ip link set eth2 up
         - ip link set eth3 up
@@ -82,14 +89,15 @@ topology:
         - ip addr add 10.200.1.2/30 dev eth2
         - ip addr add 10.0.0.254/24 dev eth3
         - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
 
     ec2:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.0.10/24 dev eth1
-        - ip route add default via 10.0.0.254
+        - ip route replace default via 10.0.0.254
         - iperf3 -s -D   # iperf3 server for bandwidth testing
 
   links:
@@ -118,18 +126,22 @@ topology:
 # 4. Run iperf3 to generate traffic, then observe ECMP distribution:
 #      # In one terminal, start traffic:
 #      docker exec clab-lab6-1-ecmp-on-prem-router \
-#        iperf3 -c 10.0.0.10 -t 30 -P 8
+#        iperf3 -c 10.0.0.10 -B 10.100.0.1 -t 30 -P 8
 #
 #      # In another terminal, watch packet counts per interface:
 #      docker exec clab-lab6-1-ecmp-on-prem-router \
 #        watch -n1 "ip -s link show eth1.100 && ip -s link show eth2.100"
 #
 # 5. Simulate one path failing — traffic moves entirely to remaining path:
-#      docker stop clab-lab6-1-ecmp-aws-edge-1
+#      docker exec clab-lab6-1-ecmp-aws-edge-1 ip link set eth1 down
 #      docker exec clab-lab6-1-ecmp-on-prem-router \
 #        vtysh -c "show ip route 10.0.0.0/24"
-#    Now only ONE next-hop remains (failover, not ECMP)
+#    Now only ONE next-hop remains (failover, not ECMP). Restore with "ip link set
+#    eth1 up". Avoid "docker stop": containerlab links do not survive a restart.
 #
-# 6. KEY CONCEPT: ECMP hash — Linux hashes on src/dst IP+port by default.
-#    Same flow always takes the same path. To see multi-flow distribution,
-#    use multiple parallel iperf3 streams (-P 8 flag above).
+# 6. KEY CONCEPT: ECMP hash. Linux hashes on src/dst IP by default; this lab sets
+#    net.ipv4.fib_multipath_hash_policy=1 to include ports. Same flow, same path.
+#    Set it back to 0 on on-prem-router and rerun step 4: every stream takes one path.
+#
+# 7. AWS comparison: AWS uses ECMP towards on-prem across private or transit VIFs
+#    when prefixes have the same AS_PATH length and BGP attributes.

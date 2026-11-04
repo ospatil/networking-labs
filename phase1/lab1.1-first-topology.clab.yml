@@ -1,5 +1,9 @@
 # Lab 1.1 — Environment Setup & First Topology
 # Two hosts connected via a Linux bridge (simulates a simple switch)
+#
+# Containerlab does not create bridges, so create this one on the VM host first:
+#   sudo ip link add bridge1 type bridge && sudo ip link set bridge1 up
+#
 # Deploy: sudo containerlab deploy -t lab1.1-first-topology.clab.yml
 # Destroy: sudo containerlab destroy -t lab1.1-first-topology.clab.yml
 
@@ -14,15 +18,17 @@ topology:
     # Two end hosts using a lightweight network multitool image
     host1:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 192.168.1.1/24 dev eth1
         - ip link set eth1 up
 
     host2:
       kind: linux
-      image: ghcr.io/hellt/network-multitool
+      image: networking-labs/host:0.10.0
       exec:
+        - ip route del default   # no accidental exit via the mgmt network
         - ip addr add 192.168.1.2/24 dev eth1
         - ip link set eth1 up
 
@@ -55,3 +61,4 @@ topology:
 #
 # 7. Destroy the lab when done:
 #      sudo containerlab destroy -t lab1.1-first-topology.clab.yml
+#      sudo ip link del bridge1

@@ -44,10 +44,18 @@ apt-get install -y -q \
   vim \
   tmux
 
-echo "==> Pulling container images..."
-docker pull frrouting/frr:latest
-docker pull ghcr.io/hellt/network-multitool
-docker pull alpine:latest
+# Both base images are multi-arch (amd64 + arm64) and pinned, so the labs behave
+# the same on Intel and Apple Silicon. Neither ships every tool the labs use.
+echo "==> Building lab images..."
+docker build -q -t networking-labs/frr:10.5.5 - <<'EOF'
+FROM quay.io/frrouting/frr:10.5.5
+RUN apk add --no-cache tcpdump iperf3 iptables
+RUN echo 'service integrated-vtysh-config' > /etc/frr/vtysh.conf
+EOF
+docker build -q -t networking-labs/host:0.10.0 - <<'EOF'
+FROM ghcr.io/srl-labs/network-multitool:v0.10.0
+RUN apk add --no-cache iptables
+EOF
 
 echo ""
 echo "============================================"
