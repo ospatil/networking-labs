@@ -213,6 +213,22 @@ graph TD
     r4["r4\nlo: 10.255.0.14\n192.168.14.0/24"] <-->|"iBGP"| rr1
 ```
 
+### Lab 4.4 — OSPF Under iBGP
+> 📋 [Learning objectives](learning-plan.md#lab-44-ospf-under-ibgp) · 📖 [Commands](README.md#lab-44--ospf-under-ibgp)
+
+A triangle in AS 65000. OSPF carries loopbacks, and iBGP peers between them, so a session survives a single link failure.
+
+```mermaid
+graph TD
+    r1["r1\nlo: 10.255.0.1\n192.168.1.0/24"]
+    r2["r2\nlo: 10.255.0.2"]
+    r3["r3\nlo: 10.255.0.3\n192.168.3.0/24"]
+
+    r1 ---|"OSPF\n10.0.12.x/30"| r2
+    r2 ---|"OSPF\n10.0.23.x/30"| r3
+    r1 ---|"OSPF\n10.0.13.x/30"| r3
+```
+
 ---
 
 ## Phase 5 — AWS Direct Connect Simulation
@@ -372,6 +388,81 @@ graph TD
     dbp -.->|"failover"| dbs
 ```
 
+### Lab 5.7 — Direct Connect Gateway
+> 📋 [Learning objectives](learning-plan.md#lab-57-direct-connect-gateway) · 📖 [Commands](README.md#lab-57--direct-connect-gateway)
+
+One private VIF reaches VPCs in two Regions. `dxgw` only reflects routes (dotted lines), and traffic never passes through it.
+
+```mermaid
+graph LR
+    opr["on-prem-router\nAS 65001\n10.100.0.0/24"]
+    dxr["dx-router\n10.200.0.1"]
+    dxgw(["dxgw\nroute reflector\n10.200.0.2"])
+    ve["vgw-east\n10.200.0.11"]
+    vw["vgw-west\n10.200.0.12"]
+    ee["ec2-east\n10.0.1.10"]
+    ew["ec2-west\n10.0.2.10"]
+
+    opr -->|"VLAN 100: Private VIF"| dxr
+    dxr --> ve --> ee
+    dxr --> vw --> ew
+    dxr -.->|"iBGP"| dxgw
+    ve -.->|"iBGP"| dxgw
+    vw -.->|"iBGP"| dxgw
+```
+
+### Lab 5.8 — Site-to-Site VPN as a Backup
+> 📋 [Learning objectives](learning-plan.md#lab-58-site-to-site-vpn-as-a-backup) · 📖 [Commands](README.md#lab-58--site-to-site-vpn-as-a-backup)
+
+Direct Connect is preferred, and a tunnel across a simulated internet takes over when it fails.
+
+```mermaid
+graph LR
+    opr["on-prem-router\nAS 65001\n10.100.0.0/24"]
+    ae["aws-edge\n169.254.100.2/30"]
+    inet(["internet"])
+    vgw["vgw\ngre1: 169.254.50.2/30"]
+    ec2["ec2\n10.0.0.10"]
+
+    opr -->|"VLAN 100: Direct Connect"| ae
+    ae --> vgw
+    opr -.->|"gre1: VPN backup"| inet
+    inet -.-> vgw
+    vgw --> ec2
+```
+
+### Lab 5.9 — BGP MD5 and Jumbo Frames
+> 📋 [Learning objectives](learning-plan.md#lab-59-bgp-md5-and-jumbo-frames) · 📖 [Commands](README.md#lab-59--bgp-md5-and-jumbo-frames)
+
+Every hop starts at MTU 1500, and the customer BGP session uses MD5.
+
+```mermaid
+graph LR
+    opr["on-prem-router\nAS 65001"]
+    ae["aws-edge\nAS 64512"]
+    vgw["vgw"]
+    ec2["ec2\n10.0.0.10"]
+
+    opr -->|"VLAN 100\nBGP with MD5"| ae
+    ae --> vgw --> ec2
+```
+
+### Lab 5.10 — Dual-Stack VIF
+> 📋 [Learning objectives](learning-plan.md#lab-510-dual-stack-vif) · 📖 [Commands](README.md#lab-510--dual-stack-vif)
+
+One VIF carries separate BGP sessions for IPv4 and IPv6.
+
+```mermaid
+graph LR
+    opr["on-prem-router\n10.100.0.1\n2001:db8:a::1"]
+    ae["aws-edge"]
+    vgw["vgw"]
+    ec2["ec2\n10.0.0.10\n2001:db8:b::10"]
+
+    opr -->|"VLAN 100\n169.254.100.x/30\n2001:db8:100::x/125"| ae
+    ae --> vgw --> ec2
+```
+
 ---
 
 ## Phase 6 — Advanced Topics
@@ -461,4 +552,25 @@ graph TD
     app -->|"web / app / db ENIs"| vr
     leh -->|"app subnet"| vr
     etnh -->|"VLANs 101–103"| vr
+```
+
+### Lab 6.5 — Resiliency: LAGs and Multiple Locations
+> 📋 [Learning objectives](learning-plan.md#lab-65-resiliency-lags-and-multiple-locations) · 📖 [Commands](README.md#lab-65--resiliency-lags-and-multiple-locations)
+
+A two-port LAG to location 1, and a single connection to location 2.
+
+```mermaid
+graph LR
+    opr["on-prem-router\nAS 65001"]
+    l1["edge-loc1\nbond0.100"]
+    l2["edge-loc2\neth1.200"]
+    vgw["vgw"]
+    ec2["ec2\n10.0.0.10"]
+
+    opr ---|"LAG member eth1"| l1
+    opr ---|"LAG member eth2"| l1
+    opr -.->|"eth3: second location"| l2
+    l1 --> vgw
+    l2 -.-> vgw
+    vgw --> ec2
 ```

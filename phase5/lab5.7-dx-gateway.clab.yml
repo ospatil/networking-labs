@@ -1,0 +1,198 @@
+# Lab 5.7 — Direct Connect Gateway
+#
+# One private VIF reaches VPCs in two Regions through a Direct Connect gateway (DXGW).
+#
+#                                        [dxgw] control plane only
+#                                           |
+#  [on-prem-router] == VLAN 100 ==> [dx-router] ── backbone ──┬── [vgw-east] ── [ec2-east]
+#                                                             └── [vgw-west] ── [ec2-west]
+#
+# What this lab shows:
+#   - A DXGW is a set of BGP route reflectors outside the data path. Here, dxgw has
+#     forwarding turned off and traffic never touches it.
+#   - Allowed prefixes on a VGW association act as a filter.
+#   - Associated VPCs cannot reach each other through a DXGW...
+#   - ...unless on-prem advertises a covering supernet on the same VIF.
+#
+# Simplifications: every AWS node shares AS 64512 and runs iBGP. Real VGWs and DXGWs have
+# their own ASNs, and a backbone bridge stands in for the AWS global network.
+#
+# Deploy: sudo containerlab deploy -t lab5.7-dx-gateway.clab.yml
+
+name: lab5-7-dx-gateway
+
+topology:
+  nodes:
+    on-prem-router:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - dxgw-configs/on-prem.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link add link eth1 name eth1.100 type vlan id 100
+        - ip link set eth1.100 up
+        - ip addr add 169.254.100.1/30 dev eth1.100
+        - ip addr add 10.100.0.1/24 dev lo
+        - sysctl -w net.ipv4.ip_forward=1
+
+    # Terminates the VIF and forwards traffic. The BGP session's AWS side uses the DXGW's ASN.
+    dx-router:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - dxgw-configs/dx-router.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link add link eth1 name eth1.100 type vlan id 100
+        - ip link set eth1.100 up
+        - ip addr add 169.254.100.2/30 dev eth1.100
+        - ip addr add 10.200.0.1/24 dev eth2
+        - sysctl -w net.ipv4.ip_forward=1
+
+    # Stands in for the AWS global network between Regions
+    backbone:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link add name br0 type bridge
+        - ip link set br0 up
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - ip link set eth4 master br0
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip link set eth4 up
+
+    # Route reflector. Forwarding is off: it could not carry traffic if it tried.
+    dxgw:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - dxgw-configs/dxgw.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip addr add 10.200.0.2/24 dev eth1
+        - sysctl -w net.ipv4.ip_forward=0
+
+    vgw-east:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - dxgw-configs/vgw-east.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.200.0.11/24 dev eth1
+        - ip addr add 10.0.1.254/24 dev eth2
+        - sysctl -w net.ipv4.ip_forward=1
+
+    vgw-west:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - dxgw-configs/vgw-west.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.200.0.12/24 dev eth1
+        - ip addr add 10.0.2.254/24 dev eth2
+        - sysctl -w net.ipv4.ip_forward=1
+
+    ec2-east:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.0.1.10/24 dev eth1
+        - ip route replace default via 10.0.1.254
+
+    ec2-west:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.0.2.10/24 dev eth1
+        - ip route replace default via 10.0.2.254
+
+  links:
+    - endpoints: ["on-prem-router:eth1", "dx-router:eth1"]
+    - endpoints: ["dx-router:eth2",      "backbone:eth1"]
+    - endpoints: ["dxgw:eth1",           "backbone:eth2"]
+    - endpoints: ["vgw-east:eth1",       "backbone:eth3"]
+    - endpoints: ["vgw-west:eth1",       "backbone:eth4"]
+    - endpoints: ["vgw-east:eth2",       "ec2-east:eth1"]
+    - endpoints: ["vgw-west:eth2",       "ec2-west:eth1"]
+
+# -------------------------------------------------------------
+# EXERCISES
+# -------------------------------------------------------------
+# 1. One VIF, both Regions:
+#      docker exec -it clab-lab5-7-dx-gateway-on-prem-router vtysh -c "show bgp ipv4 unicast"
+#      docker exec clab-lab5-7-dx-gateway-on-prem-router ping -c3 -I 10.100.0.1 10.0.1.10
+#      docker exec clab-lab5-7-dx-gateway-on-prem-router ping -c3 -I 10.100.0.1 10.0.2.10
+#
+# EXPERIMENT A — the DXGW is not in the data path
+# 2. The path is dx-router, then the VGW, then EC2. dxgw never appears:
+#      docker exec clab-lab5-7-dx-gateway-on-prem-router traceroute -s 10.100.0.1 10.0.1.10
+#
+# 3. dxgw keeps next hops unchanged when it reflects, so each router sends traffic
+#    straight to the other. Confirm dxgw sees no pings while you run one:
+#      docker exec clab-lab5-7-dx-gateway-dxgw tcpdump -c3 -i eth1 -n icmp
+#    (Stop with Ctrl-C: it should print nothing.)
+#
+# EXPERIMENT B — associated VPCs cannot reach each other
+# 4. dxgw does not reflect one VPC's prefix to another VPC:
+#      docker exec -it clab-lab5-7-dx-gateway-vgw-east vtysh -c "show bgp ipv4 unicast"
+#      docker exec clab-lab5-7-dx-gateway-ec2-east ping -c2 -W1 10.0.2.10    # fails
+#
+# EXPERIMENT C — allowed prefixes filter what a VGW may advertise
+# For a VGW association, the allowed list must be the same as or wider than the VPC CIDR.
+# 5. Set vgw-east's list narrower than its CIDR. On-prem loses the route:
+#      docker exec -it clab-lab5-7-dx-gateway-dxgw vtysh
+#      conf t
+#      no ip prefix-list ALLOWED-EAST
+#      ip prefix-list ALLOWED-EAST permit 10.0.1.0/25
+#      end
+#      clear bgp ipv4 unicast 10.200.0.11 soft in
+#      docker exec -it clab-lab5-7-dx-gateway-on-prem-router vtysh -c "show bgp ipv4 unicast"
+#
+# 6. Widen it past the CIDR. The route returns:
+#      docker exec -it clab-lab5-7-dx-gateway-dxgw vtysh
+#      conf t
+#      no ip prefix-list ALLOWED-EAST
+#      ip prefix-list ALLOWED-EAST permit 10.0.0.0/15 le 24
+#      end
+#      clear bgp ipv4 unicast 10.200.0.11 soft in
+#    (Transit gateway associations work differently: AWS advertises exactly what is in the
+#    allowed list.)
+#
+# EXPERIMENT D — the supernet exception
+# 7. AWS documents that a supernet advertised on the same VIF lets associated VPCs talk
+#    through the Direct Connect endpoint. Advertise 10.0.0.0/8 from on-prem:
+#      docker exec clab-lab5-7-dx-gateway-on-prem-router ip route add blackhole 10.0.0.0/8
+#      docker exec -it clab-lab5-7-dx-gateway-on-prem-router vtysh
+#      conf t
+#      router bgp 65001
+#       address-family ipv4 unicast
+#        network 10.0.0.0/8
+#      end
+#
+# 8. The VPCs can now reach each other, hairpinning through dx-router:
+#      docker exec clab-lab5-7-dx-gateway-ec2-east ping -c3 10.0.2.10
+#      docker exec clab-lab5-7-dx-gateway-ec2-east traceroute 10.0.2.10
+#    To prevent this on real DX, advertise specific prefixes that don't overlap your VPCs.

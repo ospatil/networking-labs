@@ -1,0 +1,158 @@
+# Lab 5.8 — Site-to-Site VPN as a Direct Connect Backup
+#
+#  [on-prem-router] ── VLAN 100 (DX) ──> [aws-edge] ──> [vgw] ──> [ec2]
+#          |                                              |
+#          └──────── gre1 over [internet] ────────────────┘
+#
+# For the same prefix, a VPC prefers Direct Connect BGP routes over VPN routes, whatever
+# the AS-PATH says. Only a longer prefix beats that. BFD detects a failed DX quickly.
+#
+# Simplifications: a GRE tunnel stands in for IPsec, so nothing is encrypted, and there is
+# one tunnel where AWS provides two. A local preference on vgw stands in for AWS's route
+# priority.
+#
+# Deploy: sudo containerlab deploy -t lab5.8-vpn-backup.clab.yml
+
+name: lab5-8-vpn-backup
+
+topology:
+  nodes:
+    on-prem-router:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - vpn-configs/on-prem.conf:/etc/frr/frr.conf
+        - advanced-configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        # Direct Connect
+        - ip link add link eth1 name eth1.100 type vlan id 100
+        - ip link set eth1.100 up
+        - ip addr add 169.254.100.1/30 dev eth1.100
+        # Internet uplink, then the tunnel across it
+        - ip addr add 198.51.100.1/30 dev eth2
+        - ip route add 198.51.100.4/30 via 198.51.100.2
+        - ip tunnel add gre1 mode gre local 198.51.100.1 remote 198.51.100.6 ttl 255
+        - ip link set gre1 up
+        - ip addr add 169.254.50.1/30 dev gre1
+        - ip addr add 10.100.0.1/24 dev lo
+        - sysctl -w net.ipv4.ip_forward=1
+
+    internet:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 198.51.100.2/30 dev eth1
+        - ip addr add 198.51.100.5/30 dev eth2
+        - sysctl -w net.ipv4.ip_forward=1
+
+    aws-edge:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - vpn-configs/aws-edge.conf:/etc/frr/frr.conf
+        - advanced-configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link add link eth1 name eth1.100 type vlan id 100
+        - ip link set eth1.100 up
+        - ip addr add 169.254.100.2/30 dev eth1.100
+        - ip addr add 10.200.0.1/30 dev eth2
+        - sysctl -w net.ipv4.ip_forward=1
+
+    vgw:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - vpn-configs/vgw.conf:/etc/frr/frr.conf
+        - advanced-configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip addr add 10.200.0.2/30 dev eth1      # to aws-edge
+        - ip addr add 198.51.100.6/30 dev eth2    # to the internet
+        - ip addr add 10.0.0.254/24 dev eth3      # VPC subnet
+        - ip route add 198.51.100.0/30 via 198.51.100.5
+        - ip tunnel add gre1 mode gre local 198.51.100.6 remote 198.51.100.1 ttl 255
+        - ip link set gre1 up
+        - ip addr add 169.254.50.2/30 dev gre1
+        - sysctl -w net.ipv4.ip_forward=1
+
+    ec2:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.0.0.10/24 dev eth1
+        - ip route replace default via 10.0.0.254
+
+  links:
+    - endpoints: ["on-prem-router:eth1", "aws-edge:eth1"]
+    - endpoints: ["on-prem-router:eth2", "internet:eth1"]
+    - endpoints: ["internet:eth2",       "vgw:eth2"]
+    - endpoints: ["aws-edge:eth2",       "vgw:eth1"]
+    - endpoints: ["vgw:eth3",            "ec2:eth1"]
+
+# -------------------------------------------------------------
+# EXERCISES
+# -------------------------------------------------------------
+# 1. Both sessions are up, and Direct Connect is preferred in both directions:
+#      docker exec -it clab-lab5-8-vpn-backup-on-prem-router vtysh -c "show bgp summary"
+#      docker exec -it clab-lab5-8-vpn-backup-on-prem-router vtysh -c "show ip route 10.0.0.0/24"
+#      docker exec -it clab-lab5-8-vpn-backup-vgw vtysh -c "show bgp ipv4 unicast 10.100.0.0/24"
+#      docker exec clab-lab5-8-vpn-backup-on-prem-router traceroute -s 10.100.0.1 10.0.0.10
+#
+# EXPERIMENT A — AS-PATH cannot push traffic onto the VPN
+# 2. Prepend heavily on the DX path. vgw still prefers DX:
+#      docker exec -it clab-lab5-8-vpn-backup-on-prem-router vtysh
+#      conf t
+#      route-map DX-OUT permit 10
+#       set as-path prepend 65001 65001 65001 65001
+#      router bgp 65001
+#       address-family ipv4 unicast
+#        neighbor 169.254.100.2 route-map DX-OUT out
+#      end
+#      clear bgp ipv4 unicast 169.254.100.2 soft out
+#      docker exec -it clab-lab5-8-vpn-backup-vgw vtysh -c "show ip route 10.100.0.0/24"
+#
+# EXPERIMENT B — a longer prefix can
+# 3. Advertise a more specific route over the VPN only. Longest prefix is checked first:
+#      docker exec clab-lab5-8-vpn-backup-on-prem-router ip addr add 10.100.0.129/25 dev lo
+#      docker exec -it clab-lab5-8-vpn-backup-on-prem-router vtysh
+#      conf t
+#      ip prefix-list NOT-SPECIFIC deny 10.100.0.128/25
+#      ip prefix-list NOT-SPECIFIC permit any
+#      router bgp 65001
+#       address-family ipv4 unicast
+#        network 10.100.0.128/25
+#        neighbor 169.254.100.2 prefix-list NOT-SPECIFIC out
+#      end
+#      docker exec -it clab-lab5-8-vpn-backup-vgw vtysh -c "show ip route 10.100.0.128/25"
+#
+# EXPERIMENT C — failover
+# Redeploy first so experiments A and B are gone.
+# 4. In a second terminal, keep a ping running:
+#      docker exec clab-lab5-8-vpn-backup-on-prem-router ping -i 0.2 -I 10.100.0.1 10.0.0.10
+#
+# 5. Silently drop traffic on Direct Connect. BFD fails it over in about a second:
+#      docker exec clab-lab5-8-vpn-backup-aws-edge iptables -A INPUT -i eth1.100 -j DROP
+#      docker exec clab-lab5-8-vpn-backup-aws-edge iptables -A FORWARD -i eth1.100 -j DROP
+#      docker exec clab-lab5-8-vpn-backup-aws-edge iptables -A OUTPUT -o eth1.100 -j DROP
+#      docker exec clab-lab5-8-vpn-backup-on-prem-router traceroute -s 10.100.0.1 10.0.0.10
+#    The path now goes through the tunnel (169.254.50.2).
+#
+# 6. Tunnels have overhead. A full-size packet no longer fits (GRE adds 24 bytes; IPsec
+#    adds more):
+#      docker exec clab-lab5-8-vpn-backup-on-prem-router ip link show gre1
+#
+# 7. Restore Direct Connect and watch traffic move back:
+#      docker exec clab-lab5-8-vpn-backup-aws-edge iptables -F

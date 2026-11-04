@@ -1,0 +1,103 @@
+# Lab 4.4 — OSPF Under iBGP
+#
+# Lab 4.3 showed that iBGP next hops need another way to be reachable. This lab
+# adds the usual answer: an IGP (OSPF) that carries loopbacks and link addresses.
+# iBGP then peers between loopbacks, so a session survives any single link failure.
+#
+#        r1 (10.255.0.1) ───── r2 (10.255.0.2)
+#          \                    /
+#           ─── r3 (10.255.0.3)
+#
+# All three routers are in AS 65000, in a full iBGP mesh.
+# r1 originates 192.168.1.0/24, r3 originates 192.168.3.0/24.
+#
+# Deploy: sudo containerlab deploy -t lab4.4-ospf-ibgp.clab.yml
+
+name: lab4-4-ospf-ibgp
+
+topology:
+  nodes:
+    r1:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - ospf-configs/r1.conf:/etc/frr/frr.conf
+        - ospf-configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.0.12.1/30 dev eth1      # link to r2
+        - ip addr add 10.0.13.1/30 dev eth2      # link to r3
+        - ip addr add 10.255.0.1/32 dev lo
+        - ip addr add 192.168.1.1/24 dev lo
+        - sysctl -w net.ipv4.ip_forward=1
+
+    r2:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - ospf-configs/r2.conf:/etc/frr/frr.conf
+        - ospf-configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.0.12.2/30 dev eth1      # link to r1
+        - ip addr add 10.0.23.1/30 dev eth2      # link to r3
+        - ip addr add 10.255.0.2/32 dev lo
+        - sysctl -w net.ipv4.ip_forward=1
+
+    r3:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - ospf-configs/r3.conf:/etc/frr/frr.conf
+        - ospf-configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.0.23.2/30 dev eth1      # link to r2
+        - ip addr add 10.0.13.2/30 dev eth2      # link to r1
+        - ip addr add 10.255.0.3/32 dev lo
+        - ip addr add 192.168.3.1/24 dev lo
+        - sysctl -w net.ipv4.ip_forward=1
+
+  links:
+    - endpoints: ["r1:eth1", "r2:eth1"]
+    - endpoints: ["r2:eth2", "r3:eth1"]
+    - endpoints: ["r1:eth2", "r3:eth2"]
+
+# -------------------------------------------------------------
+# EXERCISES
+# -------------------------------------------------------------
+# 1. Check OSPF neighbours and the loopbacks OSPF learned:
+#      docker exec -it clab-lab4-4-ospf-ibgp-r1 vtysh -c "show ip ospf neighbor"
+#      docker exec -it clab-lab4-4-ospf-ibgp-r1 vtysh -c "show ip route ospf"
+#
+# 2. iBGP sessions run between loopbacks:
+#      docker exec -it clab-lab4-4-ospf-ibgp-r1 vtysh -c "show bgp summary"
+#
+# 3. r3's prefix has r3's loopback as its next hop, which OSPF makes reachable:
+#      docker exec -it clab-lab4-4-ospf-ibgp-r1 \
+#        vtysh -c "show bgp ipv4 unicast 192.168.3.0/24"
+#      docker exec clab-lab4-4-ospf-ibgp-r1 ping -c3 -I 192.168.1.1 192.168.3.1
+#
+# EXPERIMENT A — a link fails, the iBGP session does not
+# 4. Take down the direct r1–r3 link:
+#      docker exec clab-lab4-4-ospf-ibgp-r1 ip link set eth2 down
+#
+# 5. OSPF reroutes via r2. The session to r3 stays up, and traffic follows:
+#      docker exec -it clab-lab4-4-ospf-ibgp-r1 vtysh -c "show bgp summary"
+#      docker exec clab-lab4-4-ospf-ibgp-r1 traceroute -s 192.168.1.1 192.168.3.1
+#      docker exec clab-lab4-4-ospf-ibgp-r1 ip link set eth2 up
+#
+# EXPERIMENT B — remove the IGP
+# 6. Stop OSPF on r1. Its loopback routes disappear, so next hops become
+#    inaccessible and the iBGP sessions eventually drop:
+#      docker exec -it clab-lab4-4-ospf-ibgp-r1 vtysh
+#      conf t
+#      no router ospf
+#      end
+#      show bgp ipv4 unicast 192.168.3.0/24

@@ -1,0 +1,135 @@
+# Lab 5.9 — VIF Details: BGP MD5 and Jumbo Frames
+#
+#  [on-prem-router] ── VLAN 100 ──> [aws-edge] ──> [vgw] ──> [ec2]
+#
+# AWS enables MD5 on every VIF's BGP session and can't turn it off.
+# VIF MTUs are 1500 or 9001 for private VIFs, and 1500 or 8500 for transit VIFs.
+# This lab starts at 1500 everywhere, like a VIF without jumbo frames.
+#
+# Deploy: sudo containerlab deploy -t lab5.9-vif-security-mtu.clab.yml
+
+name: lab5-9-vif-security-mtu
+
+topology:
+  nodes:
+    on-prem-router:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - vif-configs/on-prem.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 mtu 1500 up
+        - ip link add link eth1 name eth1.100 type vlan id 100
+        - ip link set eth1.100 up
+        - ip addr add 169.254.100.1/30 dev eth1.100
+        - ip addr add 10.100.0.1/24 dev lo
+        - sysctl -w net.ipv4.ip_forward=1
+
+    aws-edge:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - vif-configs/aws-edge.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 mtu 1500 up
+        - ip link set eth2 mtu 1500 up
+        - ip link add link eth1 name eth1.100 type vlan id 100
+        - ip link set eth1.100 up
+        - ip addr add 169.254.100.2/30 dev eth1.100
+        - ip addr add 10.200.0.1/30 dev eth2
+        - sysctl -w net.ipv4.ip_forward=1
+
+    vgw:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - vif-configs/vgw.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 mtu 1500 up
+        - ip link set eth2 mtu 1500 up
+        - ip addr add 10.200.0.2/30 dev eth1
+        - ip addr add 10.0.0.254/24 dev eth2
+        - sysctl -w net.ipv4.ip_forward=1
+
+    ec2:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 mtu 1500 up
+        - ip addr add 10.0.0.10/24 dev eth1
+        - ip route replace default via 10.0.0.254
+
+  links:
+    - endpoints: ["on-prem-router:eth1", "aws-edge:eth1"]
+    - endpoints: ["aws-edge:eth2",       "vgw:eth1"]
+    - endpoints: ["vgw:eth2",            "ec2:eth1"]
+
+# -------------------------------------------------------------
+# EXERCISES
+# -------------------------------------------------------------
+#
+# EXPERIMENT A — BGP MD5
+# 1. The session is up, using the shared key:
+#      docker exec -it clab-lab5-9-vif-security-mtu-on-prem-router \
+#        vtysh -c "show bgp neighbors 169.254.100.2" | grep -iE "BGP state|password"
+#
+# 2. Change the key on one side. The session stops, with no BGP error, because the kernel
+#    silently drops TCP segments with a bad signature:
+#      docker exec -it clab-lab5-9-vif-security-mtu-on-prem-router vtysh
+#      conf t
+#      router bgp 65001
+#       neighbor 169.254.100.2 password wrong-key
+#      end
+#      show bgp summary      ! Active: looks just like a connectivity problem
+#
+# 3. Ping still works, which is the clue that the problem is above IP:
+#      docker exec clab-lab5-9-vif-security-mtu-on-prem-router ping -c3 169.254.100.2
+#
+# 4. Put the right key back:
+#      docker exec -it clab-lab5-9-vif-security-mtu-on-prem-router vtysh
+#      conf t
+#      router bgp 65001
+#       neighbor 169.254.100.2 password dx-lab-md5
+#      end
+#
+# EXPERIMENT B — jumbo frames must be end to end
+# 5. An 8000-byte packet that can't be fragmented doesn't fit at 1500:
+#      docker exec clab-lab5-9-vif-security-mtu-on-prem-router \
+#        ping -c2 -W1 -M do -s 8000 -I 10.100.0.1 10.0.0.10
+#
+# 6. Raise every hop except the last one to 9001:
+#      docker exec clab-lab5-9-vif-security-mtu-on-prem-router ip link set eth1 mtu 9001
+#      docker exec clab-lab5-9-vif-security-mtu-on-prem-router ip link set eth1.100 mtu 9001
+#      docker exec clab-lab5-9-vif-security-mtu-aws-edge ip link set eth1 mtu 9001
+#      docker exec clab-lab5-9-vif-security-mtu-aws-edge ip link set eth1.100 mtu 9001
+#      docker exec clab-lab5-9-vif-security-mtu-aws-edge ip link set eth2 mtu 9001
+#      docker exec clab-lab5-9-vif-security-mtu-vgw ip link set eth1 mtu 9001
+#
+# 7. vgw's eth2 is still 1500, so it reports "Frag needed" back to the sender:
+#      docker exec clab-lab5-9-vif-security-mtu-on-prem-router \
+#        ping -c2 -W1 -M do -s 8000 -I 10.100.0.1 10.0.0.10
+#
+# EXPERIMENT C — a path MTU black hole
+# 8. Filter that ICMP message, as many firewalls do. Now the packet just disappears, while
+#    small pings still work. This is how a "ping works but transfers hang" problem looks:
+#      docker exec clab-lab5-9-vif-security-mtu-vgw \
+#        iptables -A OUTPUT -p icmp --icmp-type fragmentation-needed -j DROP
+#      docker exec clab-lab5-9-vif-security-mtu-on-prem-router ip route flush cache
+#      docker exec clab-lab5-9-vif-security-mtu-on-prem-router \
+#        ping -c2 -W1 -M do -s 8000 -I 10.100.0.1 10.0.0.10
+#      docker exec clab-lab5-9-vif-security-mtu-on-prem-router ping -c2 -I 10.100.0.1 10.0.0.10
+#
+# 9. Finish the job by raising the last hop. Jumbo frames now work end to end:
+#      docker exec clab-lab5-9-vif-security-mtu-vgw ip link set eth2 mtu 9001
+#      docker exec clab-lab5-9-vif-security-mtu-ec2 ip link set eth1 mtu 9001
+#      docker exec clab-lab5-9-vif-security-mtu-on-prem-router \
+#        ping -c2 -W1 -M do -s 8000 -I 10.100.0.1 10.0.0.10
+#
+# 10. AWS NOTE: if two private VIFs advertise the same route with different MTUs, or a
+#     Site-to-Site VPN advertises it too, AWS uses 1500 for that route.

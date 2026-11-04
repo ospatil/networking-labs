@@ -44,18 +44,18 @@ apt-get install -y -q \
   vim \
   tmux
 
-# Both base images are multi-arch (amd64 + arm64) and pinned, so the labs behave
-# the same on Intel and Apple Silicon. Neither ships every tool the labs use.
 # Containers can't load kernel modules themselves. Labs 5.8 and 6.5 need these.
 echo "==> Loading kernel modules..."
 printf 'bonding\nip_gre\n' > /etc/modules-load.d/networking-labs.conf
 modprobe bonding
 modprobe ip_gre
 
+# Both base images are multi-arch (amd64 + arm64) and pinned, so the labs behave
+# the same on Intel and Apple Silicon. Neither ships every tool the labs use.
 echo "==> Building lab images..."
 docker build -q -t networking-labs/frr:10.5.5 - <<'EOF'
 FROM quay.io/frrouting/frr:10.5.5
-RUN apk add --no-cache tcpdump iperf3 iptables
+RUN apk add --no-cache tcpdump iperf3 iptables iputils-ping
 RUN echo 'service integrated-vtysh-config' > /etc/frr/vtysh.conf
 EOF
 docker build -q -t networking-labs/host:0.10.0 - <<'EOF'

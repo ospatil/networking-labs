@@ -1,0 +1,119 @@
+# Lab 5.10 — Dual-Stack VIF (IPv4 and IPv6)
+#
+#  [on-prem-router] ── VLAN 100 ──> [aws-edge] ──> [vgw] ──> [ec2]
+#
+# A VIF can run one BGP session for IPv4 and one for IPv6. They are separate: one can fail
+# while the other stays up. AWS allocates a /125 for the IPv6 peering addresses.
+#
+# Addresses here use the 2001:db8::/32 documentation range.
+#
+# Deploy: sudo containerlab deploy -t lab5.10-ipv6-vif.clab.yml
+
+name: lab5-10-ipv6-vif
+
+topology:
+  nodes:
+    on-prem-router:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - ipv6-configs/on-prem.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip -6 route flush default
+        - sysctl -w net.ipv6.conf.all.disable_ipv6=0
+        - sysctl -w net.ipv6.conf.all.forwarding=1
+        - sysctl -w net.ipv4.ip_forward=1
+        - ip link set eth1 up
+        - ip link add link eth1 name eth1.100 type vlan id 100
+        - ip link set eth1.100 up
+        - ip addr add 169.254.100.1/30 dev eth1.100
+        - ip -6 addr add 2001:db8:100::1/125 dev eth1.100 nodad
+        - ip addr add 10.100.0.1/24 dev lo
+        - ip -6 addr add 2001:db8:a::1/64 dev lo
+
+    aws-edge:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - ipv6-configs/aws-edge.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip -6 route flush default
+        - sysctl -w net.ipv6.conf.all.disable_ipv6=0
+        - sysctl -w net.ipv6.conf.all.forwarding=1
+        - sysctl -w net.ipv4.ip_forward=1
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link add link eth1 name eth1.100 type vlan id 100
+        - ip link set eth1.100 up
+        - ip addr add 169.254.100.2/30 dev eth1.100
+        - ip -6 addr add 2001:db8:100::2/125 dev eth1.100 nodad
+        - ip addr add 10.200.0.1/30 dev eth2
+        - ip -6 addr add 2001:db8:200::1/125 dev eth2 nodad
+
+    vgw:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - ipv6-configs/vgw.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip -6 route flush default
+        - sysctl -w net.ipv6.conf.all.disable_ipv6=0
+        - sysctl -w net.ipv6.conf.all.forwarding=1
+        - sysctl -w net.ipv4.ip_forward=1
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.200.0.2/30 dev eth1
+        - ip -6 addr add 2001:db8:200::2/125 dev eth1 nodad
+        - ip addr add 10.0.0.254/24 dev eth2
+        - ip -6 addr add 2001:db8:b::1/64 dev eth2 nodad
+
+    ec2:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - sysctl -w net.ipv6.conf.all.disable_ipv6=0
+        - ip link set eth1 up
+        - ip addr add 10.0.0.10/24 dev eth1
+        - ip -6 addr add 2001:db8:b::10/64 dev eth1 nodad
+        - ip route replace default via 10.0.0.254
+        - ip -6 route replace default via 2001:db8:b::1
+
+  links:
+    - endpoints: ["on-prem-router:eth1", "aws-edge:eth1"]
+    - endpoints: ["aws-edge:eth2",       "vgw:eth1"]
+    - endpoints: ["vgw:eth2",            "ec2:eth1"]
+
+# -------------------------------------------------------------
+# EXERCISES
+# -------------------------------------------------------------
+# 1. Two sessions, one per address family:
+#      docker exec -it clab-lab5-10-ipv6-vif-on-prem-router vtysh -c "show bgp ipv4 unicast summary"
+#      docker exec -it clab-lab5-10-ipv6-vif-on-prem-router vtysh -c "show bgp ipv6 unicast summary"
+#
+# 2. Each family has its own routes:
+#      docker exec -it clab-lab5-10-ipv6-vif-on-prem-router vtysh -c "show ipv6 route bgp"
+#      docker exec -it clab-lab5-10-ipv6-vif-on-prem-router vtysh -c "show ip route bgp"
+#
+# 3. Both work end to end:
+#      docker exec clab-lab5-10-ipv6-vif-on-prem-router ping -c3 -I 10.100.0.1 10.0.0.10
+#      docker exec clab-lab5-10-ipv6-vif-on-prem-router ping -6 -c3 -I 2001:db8:a::1 2001:db8:b::10
+#
+# 4. Traceroute shows the same path for both:
+#      docker exec clab-lab5-10-ipv6-vif-on-prem-router traceroute -6 -s 2001:db8:a::1 2001:db8:b::10
+#
+# EXPERIMENT — the families fail separately
+# 5. Remove only the IPv6 session. IPv4 carries on:
+#      docker exec -it clab-lab5-10-ipv6-vif-on-prem-router vtysh
+#      conf t
+#      router bgp 65001
+#       no neighbor 2001:db8:100::2
+#      end
+#      docker exec clab-lab5-10-ipv6-vif-on-prem-router ping -c3 -I 10.100.0.1 10.0.0.10
+#      docker exec clab-lab5-10-ipv6-vif-on-prem-router ping -6 -c2 -W1 -I 2001:db8:a::1 2001:db8:b::10   # fails
+#    Monitor both sessions: a healthy IPv4 session says nothing about IPv6.

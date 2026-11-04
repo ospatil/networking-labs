@@ -183,3 +183,39 @@ topology:
 #        neighbor 198.51.100.2 prefix-list PUBLIC-OUT out
 #      end
 #      clear bgp 198.51.100.2 soft out
+#
+# EXPERIMENT — public VIF communities
+# 10. AWS tags the routes it sends: 7224:8100 for the same Region as the DX location,
+#     7224:8200 for the same continent, nothing for elsewhere. All carry NO_EXPORT:
+#      docker exec -it clab-lab5-3-public-vif-on-prem-router \
+#        vtysh -c "show bgp ipv4 unicast 52.92.0.0/20"
+#      docker exec -it clab-lab5-3-public-vif-on-prem-router \
+#        vtysh -c "show bgp ipv4 unicast 52.94.0.0/22"
+#
+# 11. Use them to accept only same-Region routes:
+#      docker exec -it clab-lab5-3-public-vif-on-prem-router vtysh
+#      conf t
+#      bgp community-list standard SAME-REGION permit 7224:8100
+#      route-map ONLY-SAME-REGION permit 10
+#       match community SAME-REGION
+#      router bgp 65001
+#       address-family ipv4 unicast
+#        neighbor 198.51.100.2 route-map ONLY-SAME-REGION in
+#      end
+#      clear bgp 198.51.100.2 soft in
+#      show ip route bgp      ! 52.94.0.0/22 is gone
+#
+# 12. In the other direction, your tag sets how far AWS propagates your prefix:
+#     7224:9100 local Region, 7224:9200 continent, 7224:9300 global (the default):
+#      docker exec -it clab-lab5-3-public-vif-on-prem-router vtysh
+#      conf t
+#      route-map SCOPE-OUT permit 10
+#       set community 7224:9100
+#      router bgp 65001
+#       address-family ipv4 unicast
+#        neighbor 198.51.100.2 route-map SCOPE-OUT out
+#      end
+#      clear bgp 198.51.100.2 soft out
+#      docker exec -it clab-lab5-3-public-vif-aws-edge \
+#        vtysh -c "show bgp ipv4 unicast 203.0.113.0/24"
+#     aws-edge shows the tag, but this lab has no other Regions for it to affect.

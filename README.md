@@ -53,6 +53,8 @@ chmod +x setup-multipass.sh
 multipass transfer -r . clab:/home/ubuntu/networking-labs
 ```
 
+To copy again later, remove the old copy first, because some `.git` files are read-only: `multipass exec clab -- rm -rf /home/ubuntu/networking-labs`
+
 4. Access the VM:
 
 ```bash
@@ -127,7 +129,7 @@ The setup script builds two local images that every lab uses:
 
 | Image | Built from | Adds |
 |---|---|---|
-| `networking-labs/frr:10.5.5` | `quay.io/frrouting/frr:10.5.5` | `tcpdump`, `iperf3`, `iptables` |
+| `networking-labs/frr:10.5.5` | `quay.io/frrouting/frr:10.5.5` | `tcpdump`, `iperf3`, `iptables`, full `ping` |
 | `networking-labs/host:0.10.0` | `ghcr.io/srl-labs/network-multitool:v0.10.0` | `iptables` |
 
 ---
@@ -158,7 +160,9 @@ networking-labs/
 │   ├── lab4.1-bgp-basic.clab.yml
 │   ├── lab4.2-bgp-attributes.clab.yml
 │   ├── lab4.3-ibgp-rr.clab.yml
+│   ├── lab4.4-ospf-ibgp.clab.yml
 │   ├── ibgp-configs/
+│   ├── ospf-configs/
 │   ├── router-*.conf
 │   └── daemons
 │
@@ -169,17 +173,30 @@ networking-labs/
 │   ├── lab5.4-transit-vif.clab.yml
 │   ├── lab5.5-dx-advanced.clab.yml
 │   ├── lab5.6-eni-vpc.clab.yml
+│   ├── lab5.7-dx-gateway.clab.yml
+│   ├── lab5.8-vpn-backup.clab.yml
+│   ├── lab5.9-vif-security-mtu.clab.yml
+│   ├── lab5.10-ipv6-vif.clab.yml
 │   ├── configs/
 │   ├── advanced-configs/
 │   ├── pub-configs/
-│   └── tgw-configs/
+│   ├── tgw-configs/
+│   ├── dxgw-configs/
+│   ├── vpn-configs/
+│   ├── vif-configs/
+│   └── ipv6-configs/
 │
-└── phase6/                     ← Advanced Topics
-    ├── lab6.1-ecmp.clab.yml
-    ├── lab6.2-qos.clab.yml
-    ├── lab6.3-troubleshooting.clab.yml
-    ├── lab6.4-advanced-eni.clab.yml
-    └── configs/
+├── phase6/                     ← Advanced Topics
+│   ├── lab6.1-ecmp.clab.yml
+│   ├── lab6.2-qos.clab.yml
+│   ├── lab6.3-troubleshooting.clab.yml
+│   ├── lab6.4-advanced-eni.clab.yml
+│   ├── lab6.5-resiliency.clab.yml
+│   ├── configs/
+│   └── resiliency-configs/
+│
+└── tests/
+    └── verify-labs.sh          ← Deploys and checks every lab
 ```
 
 ---
@@ -214,6 +231,16 @@ sudo containerlab destroy -t lab1.1-first-topology.clab.yml
 ```
 
 > **Tip:** Only run one lab at a time unless you have plenty of RAM. Destroy a lab before deploying the next one.
+
+### Check that the labs work
+
+`tests/verify-labs.sh` deploys each lab, checks it behaves as its exercises say, and destroys it. A full run takes about 15 minutes, and you can select labs with a regex. Run it from inside the Ubuntu environment with no other lab deployed:
+
+```bash
+cd ~/networking-labs
+tests/verify-labs.sh            # all labs
+tests/verify-labs.sh '^5\.'     # only phase 5
+```
 
 ### Two habits these labs rely on
 
@@ -532,6 +559,25 @@ sudo docker exec clab-lab4-3-ibgp-rr-r1 ping -c3 -I 192.168.11.1 192.168.13.1
 
 **Key exercise — why route reflectors exist:** The steps at the end of `lab4.3-ibgp-rr.clab.yml` remove reflection and show routes stop propagating.
 
+#### Lab 4.4 — OSPF Under iBGP
+> 📋 [Learning objectives](learning-plan.md#lab-44-ospf-under-ibgp) · 🗺 [Topology](topologies.md#lab-44--ospf-under-ibgp)
+
+Adds the usual answer to lab 4.3's next-hop problem: an IGP that carries loopbacks, so iBGP can peer between them.
+
+```bash
+sudo containerlab deploy -t lab4.4-ospf-ibgp.clab.yml
+sudo docker exec -it clab-lab4-4-ospf-ibgp-r1 vtysh -c "show ip ospf neighbor"
+sudo docker exec -it clab-lab4-4-ospf-ibgp-r1 vtysh -c "show bgp summary"
+```
+
+**Key exercise — a link fails, the session doesn't:** Take down the direct r1–r3 link. OSPF reroutes via r2, the iBGP session stays up, and traffic follows:
+
+```bash
+sudo docker exec clab-lab4-4-ospf-ibgp-r1 ip link set eth2 down
+sudo docker exec -it clab-lab4-4-ospf-ibgp-r1 vtysh -c "show bgp summary"
+sudo docker exec clab-lab4-4-ospf-ibgp-r1 traceroute -s 192.168.1.1 192.168.3.1
+```
+
 ---
 
 ### Phase 5 — AWS Direct Connect Simulation
@@ -790,11 +836,82 @@ sudo docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.3.100
 
 **More scenarios:** moving a whole ENI, security groups, and source/destination checks are in the exercises at the end of `lab5.6-eni-vpc.clab.yml`.
 
+#### Lab 5.7 — Direct Connect Gateway
+> 📋 [Learning objectives](learning-plan.md#lab-57-direct-connect-gateway) · 🗺 [Topology](topologies.md#lab-57--direct-connect-gateway)
+
+One private VIF reaches VPCs in two Regions through a Direct Connect gateway, which acts as route reflectors outside the data path.
+
+```bash
+sudo containerlab deploy -t lab5.7-dx-gateway.clab.yml
+sudo docker exec clab-lab5-7-dx-gateway-on-prem-router ping -c3 -I 10.100.0.1 10.0.1.10
+sudo docker exec clab-lab5-7-dx-gateway-on-prem-router ping -c3 -I 10.100.0.1 10.0.2.10
+```
+
+**Key exercise — not in the data path:** `dxgw` never appears, and it has forwarding turned off:
+
+```bash
+sudo docker exec clab-lab5-7-dx-gateway-on-prem-router traceroute -s 10.100.0.1 10.0.1.10
+```
+
+**More experiments:** allowed prefixes, why associated VPCs can't reach each other, and AWS's supernet exception are in the exercises at the end of `lab5.7-dx-gateway.clab.yml`.
+
+#### Lab 5.8 — Site-to-Site VPN as a Backup
+> 📋 [Learning objectives](learning-plan.md#lab-58-site-to-site-vpn-as-a-backup) · 🗺 [Topology](topologies.md#lab-58--site-to-site-vpn-as-a-backup)
+
+For the same prefix, a VPC prefers Direct Connect over VPN, whatever the AS-PATH says. A GRE tunnel stands in for IPsec here, so nothing is encrypted.
+
+```bash
+sudo containerlab deploy -t lab5.8-vpn-backup.clab.yml
+sudo docker exec -it clab-lab5-8-vpn-backup-on-prem-router vtysh -c "show bgp summary"
+sudo docker exec clab-lab5-8-vpn-backup-on-prem-router traceroute -s 10.100.0.1 10.0.0.10
+```
+
+**Key exercise — failover:** Silently drop traffic on Direct Connect. BFD moves traffic to the tunnel in about a second:
+
+```bash
+sudo docker exec clab-lab5-8-vpn-backup-aws-edge iptables -A INPUT -i eth1.100 -j DROP
+sudo docker exec clab-lab5-8-vpn-backup-aws-edge iptables -A FORWARD -i eth1.100 -j DROP
+sudo docker exec clab-lab5-8-vpn-backup-aws-edge iptables -A OUTPUT -o eth1.100 -j DROP
+sudo docker exec clab-lab5-8-vpn-backup-on-prem-router traceroute -s 10.100.0.1 10.0.0.10
+```
+
+**More experiments:** why AS-PATH can't move traffic onto the VPN, and how a longer prefix can, are in the exercises at the end of `lab5.8-vpn-backup.clab.yml`.
+
+#### Lab 5.9 — BGP MD5 and Jumbo Frames
+> 📋 [Learning objectives](learning-plan.md#lab-59-bgp-md5-and-jumbo-frames) · 🗺 [Topology](topologies.md#lab-59--bgp-md5-and-jumbo-frames)
+
+AWS enables MD5 on every VIF's BGP session. A key mismatch looks like a connectivity problem, even though ping works.
+
+```bash
+sudo containerlab deploy -t lab5.9-vif-security-mtu.clab.yml
+```
+
+**Key exercise — jumbo frames must be end to end:** This 8000-byte packet can't be fragmented, so it fails at MTU 1500:
+
+```bash
+sudo docker exec clab-lab5-9-vif-security-mtu-on-prem-router \
+  ping -c2 -W1 -M do -s 8000 -I 10.100.0.1 10.0.0.10
+```
+
+**More experiments:** the MD5 mismatch, raising the MTU hop by hop, and a path MTU black hole are in the exercises at the end of `lab5.9-vif-security-mtu.clab.yml`.
+
+#### Lab 5.10 — Dual-Stack VIF
+> 📋 [Learning objectives](learning-plan.md#lab-510-dual-stack-vif) · 🗺 [Topology](topologies.md#lab-510--dual-stack-vif)
+
+A VIF runs separate BGP sessions for IPv4 and IPv6, and one can fail while the other stays up.
+
+```bash
+sudo containerlab deploy -t lab5.10-ipv6-vif.clab.yml
+sudo docker exec -it clab-lab5-10-ipv6-vif-on-prem-router vtysh -c "show bgp ipv6 unicast summary"
+sudo docker exec clab-lab5-10-ipv6-vif-on-prem-router ping -c3 -I 10.100.0.1 10.0.0.10
+sudo docker exec clab-lab5-10-ipv6-vif-on-prem-router ping -6 -c3 -I 2001:db8:a::1 2001:db8:b::10
+```
+
 ---
 
 ## Phase 6 — Advanced Topics
 
-**What you'll learn:** ECMP load balancing, QoS/DSCP marking, BGP fault diagnosis, and advanced ENI patterns.
+**What you'll learn:** ECMP load balancing, QoS/DSCP marking, BGP fault diagnosis, advanced ENI patterns, and designing for resiliency.
 
 #### Lab 6.1 — ECMP & Load Balancing over DX
 > 📋 [Learning objectives](learning-plan.md#lab-61-ecmp-and-load-balancing) · 🗺 [Topology](topologies.md#lab-61--ecmp--load-balancing-over-dx)
@@ -973,6 +1090,28 @@ sudo docker exec clab-lab6-4-adv-eni-client ping -c1 10.0.1.63
 
 # Confirm the traffic is tagged (ping pod-1 from another terminal):
 sudo docker exec clab-lab6-4-adv-eni-eni-trunk-host tcpdump -c4 -i eth1 -n -e 'vlan 101'
+```
+
+#### Lab 6.5 — Resiliency: LAGs and Multiple Locations
+> 📋 [Learning objectives](learning-plan.md#lab-65-resiliency-lags-and-multiple-locations) · 🗺 [Topology](topologies.md#lab-65--resiliency-lags-and-multiple-locations)
+
+A LAG adds bandwidth and survives a failed port, but all its ports land on one AWS device. Only a second location survives losing that device.
+
+```bash
+sudo containerlab deploy -t lab6.5-resiliency.clab.yml
+sudo docker exec clab-lab6-5-resiliency-on-prem-router cat /proc/net/bonding/bond0
+```
+
+**Key exercise — port failure against device failure:**
+
+```bash
+# One LAG port fails: traffic stays at location 1
+sudo docker exec clab-lab6-5-resiliency-edge-loc1 ip link set eth1 down
+sudo docker exec -it clab-lab6-5-resiliency-on-prem-router vtysh -c "show ip route 10.0.0.0/24"
+
+# The whole device fails: traffic moves to location 2
+sudo docker exec clab-lab6-5-resiliency-edge-loc1 ip link set eth2 down
+sudo docker exec -it clab-lab6-5-resiliency-on-prem-router vtysh -c "show ip route 10.0.0.0/24"
 ```
 
 ---

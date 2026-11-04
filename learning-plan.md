@@ -131,6 +131,16 @@
 
 **Key concepts:** iBGP, route reflectors, BGP scaling
 
+### Lab 4.4: OSPF Under iBGP
+> 🗺 [Topology](topologies.md#lab-44--ospf-under-ibgp) · 📖 [Commands](README.md#lab-44--ospf-under-ibgp)
+**Goal:** See why real networks run an IGP beneath iBGP
+- Run OSPF to carry loopbacks and link addresses
+- Peer iBGP between loopbacks in a full mesh
+- Keep a session up through a link failure
+- Remove the IGP and watch next hops become inaccessible
+
+**Key concepts:** IGP, loopback peering, recursive next hops
+
 ---
 
 ## Phase 5: AWS Direct Connect Simulation
@@ -171,6 +181,7 @@
 - AWS advertises public service prefixes
 - Customer advertises public IP space
 - Implement prefix filtering and security
+- Use AWS's public VIF communities (7224:8100/8200, 7224:9100/9200/9300) and NO_EXPORT
 
 **Key concepts:** Public VIF, public AWS endpoints, BGP filtering
 
@@ -216,6 +227,43 @@
 - Multi-subnet application instances
 - Source/destination check on forwarding instances
 
+### Lab 5.7: Direct Connect Gateway
+> 🗺 [Topology](topologies.md#lab-57--direct-connect-gateway) · 📖 [Commands](README.md#lab-57--direct-connect-gateway)
+**Goal:** Reach VPCs in several Regions over one private VIF
+- Model the gateway as route reflectors outside the data path
+- Filter a VGW association with allowed prefixes
+- Confirm associated VPCs can't reach each other
+- Trigger AWS's documented supernet exception
+
+**Key concepts:** Control plane and data plane separation, allowed prefixes, multi-Region connectivity
+
+### Lab 5.8: Site-to-Site VPN as a Backup
+> 🗺 [Topology](topologies.md#lab-58--site-to-site-vpn-as-a-backup) · 📖 [Commands](README.md#lab-58--site-to-site-vpn-as-a-backup)
+**Goal:** Fail over from Direct Connect to a VPN
+- Run BGP over a tunnel across a simulated internet (GRE stands in for IPsec)
+- See that AS-PATH can't move traffic onto the VPN, but a longer prefix can
+- Detect a Direct Connect failure with BFD, and fail back
+
+**Key concepts:** VPC route priority, longest prefix match, tunnel overhead
+
+### Lab 5.9: BGP MD5 and Jumbo Frames
+> 🗺 [Topology](topologies.md#lab-59--bgp-md5-and-jumbo-frames) · 📖 [Commands](README.md#lab-59--bgp-md5-and-jumbo-frames)
+**Goal:** Practice two VIF settings that fail in confusing ways
+- Diagnose a BGP MD5 key mismatch
+- Raise the MTU hop by hop to enable jumbo frames
+- Create and recognise a path MTU black hole
+
+**Key concepts:** BGP authentication, private VIF MTU (1500 or 9001), transit VIF MTU (1500 or 8500), path MTU discovery
+
+### Lab 5.10: Dual-Stack VIF
+> 🗺 [Topology](topologies.md#lab-510--dual-stack-vif) · 📖 [Commands](README.md#lab-510--dual-stack-vif)
+**Goal:** Run IPv4 and IPv6 over one VIF
+- Configure one BGP session per address family
+- Route IPv6 end to end
+- Show that one family can fail while the other stays up
+
+**Key concepts:** IPv6 peering (/125 allocated by AWS), address families
+
 ---
 
 ## Phase 6: Advanced Topics (Optional)
@@ -247,6 +295,16 @@
 
 **Key concepts:** Advanced HA, per-interface security, trunking
 
+### Lab 6.5: Resiliency: LAGs and Multiple Locations
+> 🗺 [Topology](topologies.md#lab-65--resiliency-lags-and-multiple-locations) · 📖 [Commands](README.md#lab-65--resiliency-lags-and-multiple-locations)
+**Goal:** Tell what a LAG protects you from, and what it doesn't
+- Build a LACP LAG to one location and a second connection to another
+- Survive a failed LAG port
+- Use minimum links to take a degraded LAG out of service
+- Lose the whole device, and fail over to the second location
+
+**Key concepts:** LACP, minimum links, failure domains, AWS's recommendation to use multiple locations
+
 ---
 
 ## Learning Resources
@@ -273,8 +331,8 @@
 
 **Time estimate:** 
 - 2-3 hours per lab
-- ~50-60 hours total for complete path (including ENI labs)
-- Can be done over 5-7 weeks at comfortable pace
+- ~65-75 hours total for complete path (including ENI labs)
+- Can be done over 6-9 weeks at comfortable pace
 
 **ENI-specific learning benefits:**
 - Understand how AWS networking differs from traditional VMs

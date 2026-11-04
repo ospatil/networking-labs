@@ -362,6 +362,7 @@ Work through these in order — stop at the first failure:
 | Stuck in `OpenSent` | Peer not responding | Check peer has FRR running — `docker logs <node>` |
 | Keeps resetting after `OpenSent` | ASN mismatch | Confirm `remote-as` matches the peer's actual AS number |
 | `Established`, `(Policy)` in summary | RFC 8212: eBGP has no policy | Apply route-maps, or `no bgp ebgp-requires-policy` |
+| Stuck in `Active`, ping works | BGP MD5 key mismatch | Check `neighbor <IP> password` on both sides |
 | `Established`, route `inaccessible` | Next hop unreachable | Add IGP, or `next-hop-self` (`force` on a route reflector) |
 | `Established`, nothing advertised | `network` has no exact match in the RIB | Fix the mask, or add the prefix to loopback |
 | Routes installed, ping fails | IP forwarding off, or source address not routed | `sysctl -w net.ipv4.ip_forward=1` on the router; `ping -I <lan-ip>` |
@@ -488,4 +489,14 @@ df -h
 
 # Check the lab images exist (setup-ubuntu.sh builds them)
 docker images | grep networking-labs
+
+# Test the path MTU: an 8000-byte packet that can't be fragmented
+ping -c2 -M do -s 8000 -I <lan-ip> <destination>
+
+# Check LAG members
+cat /proc/net/bonding/bond0
+
+# Deploy and check every lab, or the ones matching a regex
+tests/verify-labs.sh
+tests/verify-labs.sh '^5\.'
 ```
