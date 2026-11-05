@@ -14,6 +14,13 @@
 
 ---
 
+## Current state and next action
+
+- The labs haven't been started.
+- Next action: set up the environment below, then start Lab 1.1.
+
+---
+
 ## Prerequisites
 
 All labs run inside an **Ubuntu 26.04 LTS** environment with:
