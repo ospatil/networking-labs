@@ -161,6 +161,8 @@ networking-labs/
 │   ├── lab4.2-bgp-attributes.clab.yml
 │   ├── lab4.3-ibgp-rr.clab.yml
 │   ├── lab4.4-ospf-ibgp.clab.yml
+│   ├── lab4.5-anycast.clab.yml
+│   ├── anycast-configs/
 │   ├── ibgp-configs/
 │   ├── ospf-configs/
 │   ├── router-*.conf
@@ -395,7 +397,7 @@ Gratuitous ARP is a Linux detail: a VPC has no ARP flooding, and the VPC network
 
 ### Phase 4 — BGP Fundamentals
 
-**What you'll learn:** How BGP works. ASNs, peering, prefix advertisement, path selection.
+**What you'll learn:** How BGP works. ASNs, peering, prefix advertisement, path selection, anycast.
 
 #### Lab 4.1 — Basic BGP Peering
 > 📋 [Learning objectives](learning-plan.md#lab-41-basic-bgp-peering) · 🗺 [Topology](topologies.md#lab-41--basic-ebgp-peering)
@@ -577,6 +579,28 @@ sudo docker exec clab-lab4-4-ospf-ibgp-r1 ip link set eth2 down
 sudo docker exec -it clab-lab4-4-ospf-ibgp-r1 vtysh -c "show bgp summary"
 sudo docker exec clab-lab4-4-ospf-ibgp-r1 traceroute -s 192.168.1.1 192.168.3.1
 ```
+
+#### Lab 4.5 — Anycast
+> 📋 [Learning objectives](learning-plan.md#lab-45-anycast) · 🗺 [Topology](topologies.md#lab-45--anycast)
+
+Two servers share one IP address, and BGP decides which one each user reaches.
+
+```bash
+sudo containerlab deploy -t lab4.5-anycast.clab.yml
+sudo docker exec clab-lab4-5-anycast-user-a curl -s http://203.0.113.1:8000/   # server1
+sudo docker exec clab-lab4-5-anycast-user-b curl -s http://203.0.113.1:8000/   # server2
+```
+
+**Key exercise — a failed service needs its route withdrawn:** Block the service on server1. Its route stays up, so user-a is cut off even though server2 is healthy. Then withdraw the route, and user-a moves to server2:
+
+```bash
+sudo docker exec clab-lab4-5-anycast-server1 iptables -A INPUT -d 203.0.113.1 -j DROP
+sudo docker exec clab-lab4-5-anycast-user-a curl -s -m3 http://203.0.113.1:8000/   # times out
+sudo docker exec clab-lab4-5-anycast-server1 ip addr del 203.0.113.1/24 dev lo
+sudo docker exec clab-lab4-5-anycast-user-a curl -s http://203.0.113.1:8000/       # server2
+```
+
+The lab file also drains a healthy site with AS path prepending. To go further, see the [full-size anycast lab](learning-plan.md#next-step-anycast-at-internet-scale).
 
 ---
 

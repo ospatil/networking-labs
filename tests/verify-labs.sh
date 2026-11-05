@@ -363,6 +363,55 @@ lab_4_4() {
   unreachable r1 192.168.3.1 -I 192.168.1.1
 }
 
+# answered_by <user> <server>: the anycast web page names the server that answered.
+answered_by() {
+  local user=$1 server=$2 i
+  for i in $(seq 1 15); do
+    on "$user" curl -s -m2 http://203.0.113.1:8000/ | grep -qx "$server" && { ok "$user reaches $server"; return; }
+    sleep 2
+  done
+  bad "$user reaches $server"
+}
+lab_4_5() {
+  established isp-a 2
+  established isp-b 2
+  answered_by user-a server1
+  answered_by user-b server2
+  next_hop isp-a 203.0.113.0/24 10.0.1.2
+  shows "isp-a holds a longer path through isp-b" isp-a 'show bgp ipv4 unicast 203.0.113.0/24' '65020 65100'
+
+  on server1 iptables -A INPUT -d 203.0.113.1 -j DROP
+  expect_fail "a failed service with its route up loses traffic" user-a curl -s -m2 http://203.0.113.1:8000/
+  next_hop isp-a 203.0.113.0/24 10.0.1.2
+  answered_by user-b server2
+
+  on server1 ip addr del 203.0.113.1/24 dev lo
+  next_hop isp-a 203.0.113.0/24 10.0.12.2
+  answered_by user-a server2
+  shows "server1 receives the path to server2" server1 'show bgp ipv4 unicast neighbors 10.0.1.1 received-routes' '65010 65020 65100'
+  lacks "loop prevention keeps it out of the BGP table" server1 'show bgp ipv4 unicast 203.0.113.0/24' '65020 65100'
+
+  on server1 ip addr add 203.0.113.1/24 dev lo
+  on server1 iptables -D INPUT -d 203.0.113.1 -j DROP
+  next_hop isp-a 203.0.113.0/24 10.0.1.2
+  answered_by user-a server1
+
+  cfg server1 'route-map DRAIN permit 10' 'set as-path prepend 65100 65100' \
+    'router bgp 65100' 'address-family ipv4 unicast' 'neighbor 10.0.1.1 route-map DRAIN out'
+  vt server1 'clear bgp ipv4 unicast 10.0.1.1 soft out' >/dev/null
+  next_hop isp-a 203.0.113.0/24 10.0.12.2
+  answered_by user-a server2
+  answered_by user-b server2
+
+  cfg server1 'route-map DRAIN permit 10' 'no set as-path prepend 65100 65100' 'set as-path prepend 65100'
+  vt server1 'clear bgp ipv4 unicast 10.0.1.1 soft out' >/dev/null
+  shows "one prepend ties, and the older path wins" isp-a 'show bgp ipv4 unicast 203.0.113.0/24' 'best \(Older Path\)'
+  next_hop isp-a 203.0.113.0/24 10.0.12.2
+  vt isp-a 'clear bgp 10.0.12.2' >/dev/null
+  next_hop isp-a 203.0.113.0/24 10.0.1.2
+  answered_by user-a server1
+}
+
 # ------------------------------------------------------------
 # Phase 5
 # ------------------------------------------------------------
@@ -787,6 +836,7 @@ lab 4.2 phase4 lab4.2-bgp-attributes.clab.yml lab4-2-bgp-attributes lab_4_2
 lab 4.2 phase4 lab4.2-bgp-attributes.clab.yml lab4-2-bgp-attributes lab_4_2_med
 lab 4.3 phase4 lab4.3-ibgp-rr.clab.yml lab4-3-ibgp-rr lab_4_3
 lab 4.4 phase4 lab4.4-ospf-ibgp.clab.yml lab4-4-ospf-ibgp lab_4_4
+lab 4.5 phase4 lab4.5-anycast.clab.yml lab4-5-anycast lab_4_5
 lab 5.1 phase5 lab5.1-dx-overview.clab.yml lab5-1-dx-overview lab_5_1
 lab 5.2 phase5 lab5.2-private-vif.clab.yml lab5-2-private-vif lab_5_2
 lab 5.3 phase5 lab5.3-public-vif.clab.yml lab5-3-public-vif lab_5_3

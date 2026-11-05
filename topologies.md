@@ -229,6 +229,27 @@ graph TD
     r1 ---|"OSPF\n10.0.13.x/30"| r3
 ```
 
+### Lab 4.5 — Anycast
+> 📋 [Learning objectives](learning-plan.md#lab-45-anycast) · 📖 [Commands](README.md#lab-45--anycast)
+
+Both servers use 203.0.113.1 and announce 203.0.113.0/24, so each user reaches the server closest in AS hops.
+
+```mermaid
+graph TD
+    userA["user-a\n192.168.1.10"]
+    userB["user-b\n192.168.2.10"]
+    ispA["isp-a\nAS 65010"]
+    ispB["isp-b\nAS 65020"]
+    server1["server1\nAS 65100\n203.0.113.1"]
+    server2["server2\nAS 65100\n203.0.113.1"]
+
+    userA ---|"192.168.1.0/24"| ispA
+    userB ---|"192.168.2.0/24"| ispB
+    ispA ---|"eBGP\n10.0.12.x/30"| ispB
+    ispA ---|"eBGP\n10.0.1.x/30"| server1
+    ispB ---|"eBGP\n10.0.2.x/30"| server2
+```
+
 ---
 
 ## Phase 5 — AWS Direct Connect Simulation

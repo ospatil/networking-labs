@@ -141,6 +141,19 @@
 
 **Key concepts:** IGP, loopback peering, recursive next hops
 
+### Lab 4.5: Anycast
+> 🗺 [Topology](topologies.md#lab-45--anycast) · 📖 [Commands](README.md#lab-45--anycast)
+**Goal:** See how BGP sends users of one IP address to different servers
+- Announce the same prefix from two servers in one AS
+- Show that each user reaches a different server
+- Fail a service while its route stays up, and see the traffic that gets lost
+- Withdraw the route, and watch traffic move to the other server
+- Drain a healthy site with AS path prepending, and see why one prepend is unpredictable
+
+**Key concepts:** Anycast, route withdrawal, health checks, AS path loop prevention, inbound traffic control
+
+**Next:** Continue to Phase 5, or see the [full-size anycast lab](#next-step-anycast-at-internet-scale) first.
+
 ---
 
 ## Phase 5: AWS Direct Connect Simulation
@@ -304,6 +317,40 @@
 - Lose the whole device, and fail over to the second location
 
 **Key concepts:** LACP, minimum links, failure domains, AWS's recommendation to use multiple locations
+
+---
+
+## Next Step: Anycast at Internet Scale
+
+- **Article:** [Learn BGP and Anycast with a Lab You Can Break](https://www.antonu.org/posts/lab-network-bgp/) by Anton Ustyuzhanin
+- **Lab repo:** [antonu17/lab-network-bgp](https://github.com/antonu17/lab-network-bgp)
+- **Do this after:** [Lab 4.5](#lab-45-anycast). It doesn't depend on Phases 5 and 6, so you can do it before them or at the end of the path.
+
+Lab 4.5 is a small version of the idea in this article. The article's lab shows the same behaviour across a much larger network:
+
+| | Lab 4.5 | Article's lab |
+|---|---|---|
+| **Nodes** | 6 | 20 |
+| **Network** | 2 servers, 2 providers | 2 data centers with 3 servers each, 3 transit providers |
+| **Routing software** | FRR | FRR and BIRD |
+| **BGP** | eBGP | eBGP, iBGP inside a provider, private ASNs inside the data centers |
+| **Traffic sharing** | One server per user | ECMP across servers |
+| **Exercises** | Guided | Open-ended tasks, plus faults to find on a `tshoot` branch |
+
+**Goal:** Predict and control where internet traffic lands, using only your own announcements
+- Read the article
+- Build the images and deploy the lab, following the repo's instructions
+- Trace why a provider's router picks each path to an anycast prefix
+- Work through the configuration tasks in the repo's `Tasks.md`
+- Find the faults on the `tshoot` branch using `vtysh`, `birdc`, `ip`, `ping` and `traceroute`
+
+**Key concepts:** Transit providers, DC-local and global anycast, ECMP, BIRD, troubleshooting without a known-good config
+
+**Before you start:**
+- **Keep it separate:** clone it outside this repo. It has no license file, so this plan links to it instead of copying its configs.
+- **Not tested here:** `tests/verify-labs.sh` doesn't cover it, and it hasn't been tried in this repo's VM. Check that its images build on Apple Silicon, and that 8 GB of memory is enough for 20 nodes.
+- **Avoid spoilers:** don't diff `main` against `tshoot`, because that reveals the faults.
+- **Borrowed addresses:** it uses the real public ranges `1.1.1.0/24` and `2.2.2.0/24` inside the lab. Never announce them on a real network.
 
 ---
 

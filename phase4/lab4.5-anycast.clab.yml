@@ -1,0 +1,183 @@
+# Lab 4.5 — Anycast
+#
+# Two servers use the same IP address, and BGP decides which one each user reaches.
+# Both servers are in AS 65100 and announce the same prefix, each through its own
+# provider. Each user lands on the server closest to them in AS hops.
+#
+#   user-a ── isp-a (AS 65010) ───── isp-b (AS 65020) ── user-b
+#               │                       │
+#            server1                 server2
+#            (AS 65100)              (AS 65100)
+#            203.0.113.1             203.0.113.1
+#
+# 203.0.113.0/24 is a documentation range, so it can't be confused with a real service.
+#
+# Next step: the full-size version of this idea is in learning-plan.md, under
+# "Next Step: Anycast at Internet Scale".
+#
+# Deploy: sudo containerlab deploy -t lab4.5-anycast.clab.yml
+
+name: lab4-5-anycast
+
+topology:
+  nodes:
+    server1:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - anycast-configs/server1.conf:/etc/frr/frr.conf
+        - daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip addr add 10.0.1.2/30 dev eth1       # link to isp-a
+        - ip addr add 203.0.113.1/24 dev lo      # anycast address, also on server2
+        # A web page that names the server, so you can see which one answered
+        - sh -c "mkdir -p /tmp/www && echo server1 > /tmp/www/index.html"
+        - sh -c "python3 -m http.server 8000 -d /tmp/www >/dev/null 2>&1 &"
+
+    server2:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - anycast-configs/server2.conf:/etc/frr/frr.conf
+        - daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip addr add 10.0.2.2/30 dev eth1       # link to isp-b
+        - ip addr add 203.0.113.1/24 dev lo      # anycast address, also on server1
+        # A web page that names the server, so you can see which one answered
+        - sh -c "mkdir -p /tmp/www && echo server2 > /tmp/www/index.html"
+        - sh -c "python3 -m http.server 8000 -d /tmp/www >/dev/null 2>&1 &"
+
+    isp-a:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - anycast-configs/isp-a.conf:/etc/frr/frr.conf
+        - daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip addr add 10.0.12.1/30 dev eth1      # link to isp-b
+        - ip addr add 10.0.1.1/30 dev eth2       # link to server1
+        - ip addr add 192.168.1.1/24 dev eth3    # user-a's network
+        - sysctl -w net.ipv4.ip_forward=1
+
+    isp-b:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - anycast-configs/isp-b.conf:/etc/frr/frr.conf
+        - daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip addr add 10.0.12.2/30 dev eth1      # link to isp-a
+        - ip addr add 10.0.2.1/30 dev eth2       # link to server2
+        - ip addr add 192.168.2.1/24 dev eth3    # user-b's network
+        - sysctl -w net.ipv4.ip_forward=1
+
+    user-a:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 192.168.1.10/24 dev eth1
+        - ip route replace default via 192.168.1.1
+
+    user-b:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 192.168.2.10/24 dev eth1
+        - ip route replace default via 192.168.2.1
+
+  links:
+    - endpoints: ["isp-a:eth1", "isp-b:eth1"]
+    - endpoints: ["server1:eth1", "isp-a:eth2"]
+    - endpoints: ["server2:eth1", "isp-b:eth2"]
+    - endpoints: ["user-a:eth1", "isp-a:eth3"]
+    - endpoints: ["user-b:eth1", "isp-b:eth3"]
+
+# -------------------------------------------------------------
+# EXERCISES
+# -------------------------------------------------------------
+# 1. Ask both users to fetch the same address. Each gets a different server:
+#      docker exec clab-lab4-5-anycast-user-a curl -s http://203.0.113.1:8000/
+#      docker exec clab-lab4-5-anycast-user-b curl -s http://203.0.113.1:8000/
+#
+# 2. See why. isp-a holds two paths and prefers the shorter AS path, through server1:
+#      docker exec -it clab-lab4-5-anycast-isp-a \
+#        vtysh -c "show bgp ipv4 unicast 203.0.113.0/24"
+#
+# EXPERIMENT A — the service fails but the route stays
+# 3. Drop traffic to the anycast address on server1. BGP runs over the link
+#    address, so it doesn't notice:
+#      docker exec clab-lab4-5-anycast-server1 iptables -A INPUT -d 203.0.113.1 -j DROP
+#
+# 4. user-a is now cut off, even though server2 is healthy and isp-a has a path to it:
+#      docker exec clab-lab4-5-anycast-user-a curl -s -m3 http://203.0.113.1:8000/
+#      docker exec -it clab-lab4-5-anycast-isp-a vtysh -c "show ip route 203.0.113.0/24"
+#
+# EXPERIMENT B — withdraw the route
+# 5. This is what a health check should do when a service fails. Removing the
+#    address takes the prefix out of the routing table, so BGP withdraws it:
+#      docker exec clab-lab4-5-anycast-server1 ip addr del 203.0.113.1/24 dev lo
+#
+# 6. user-a moves to server2, with no change on the user's side. The path is longer:
+#      docker exec clab-lab4-5-anycast-user-a curl -s http://203.0.113.1:8000/
+#      docker exec clab-lab4-5-anycast-user-a traceroute -n 203.0.113.1
+#
+# 7. isp-a now offers server1 the path to server2. server1 receives it, but AS 65100
+#    is already in the path, so loop prevention keeps it out of the BGP table. The
+#    only entry left is server1's own, marked inaccessible:
+#      docker exec -it clab-lab4-5-anycast-server1 \
+#        vtysh -c "show bgp ipv4 unicast neighbors 10.0.1.1 received-routes"
+#      docker exec -it clab-lab4-5-anycast-server1 \
+#        vtysh -c "show bgp ipv4 unicast 203.0.113.0/24"
+#
+# 8. Bring server1 back:
+#      docker exec clab-lab4-5-anycast-server1 ip addr add 203.0.113.1/24 dev lo
+#      docker exec clab-lab4-5-anycast-server1 iptables -D INPUT -d 203.0.113.1 -j DROP
+#
+# EXPERIMENT C — drain a site by prepending
+# 9. Take server1 out of service while it stays healthy. Two prepends make its
+#    path longer than the one through isp-b:
+#      docker exec -it clab-lab4-5-anycast-server1 vtysh
+#      conf t
+#      route-map DRAIN permit 10
+#       set as-path prepend 65100 65100
+#      router bgp 65100
+#       address-family ipv4 unicast
+#        neighbor 10.0.1.1 route-map DRAIN out
+#      end
+#      clear bgp ipv4 unicast 10.0.1.1 soft out
+#
+# 10. Both users now reach server2:
+#      docker exec clab-lab4-5-anycast-user-a curl -s http://203.0.113.1:8000/
+#      docker exec clab-lab4-5-anycast-user-b curl -s http://203.0.113.1:8000/
+#
+# 11. Now use one prepend instead. Both of isp-a's paths have two ASes, so a
+#     tie-breaker decides. FRR shows "best (Older Path)", on the path through isp-b:
+#      docker exec -it clab-lab4-5-anycast-server1 vtysh
+#      conf t
+#      route-map DRAIN permit 10
+#       no set as-path prepend 65100 65100
+#       set as-path prepend 65100
+#      end
+#      clear bgp ipv4 unicast 10.0.1.1 soft out
+#      docker exec -it clab-lab4-5-anycast-isp-a \
+#        vtysh -c "show bgp ipv4 unicast 203.0.113.0/24"
+#
+# 12. Reset isp-a's session with isp-b. That path is now the newer one, so user-a
+#     moves back to server1, with no config change. The same config gives a
+#     different result, because the outcome depends on the routes' history:
+#      docker exec -it clab-lab4-5-anycast-isp-a vtysh -c "clear bgp 10.0.12.2"
+#      docker exec clab-lab4-5-anycast-user-a curl -s http://203.0.113.1:8000/
