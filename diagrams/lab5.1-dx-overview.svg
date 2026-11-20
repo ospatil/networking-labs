@@ -63,7 +63,7 @@
     <text class="lbl hot-t" x="656" y="104">EC2, no public IP</text>
     <text class="zt" x="0" y="146">NO BGP YET · STATIC ROUTES, AND EVERY PATH NEEDS A WAY BACK</text>
     <line class="hot" x1="64" y1="176" x2="654" y2="176" marker-end="url(#ah-hot)"/>
-    <text class="lbl" x="360" y="168">steps 2–3: routes to 10.0.0.0/24 on each hop · the request arrives</text>
+    <text class="lbl" x="360" y="168">steps 2-3: routes to 10.0.0.0/24 on each hop · the request arrives</text>
     <line class="hot dash" x1="654" y1="212" x2="66" y2="212" marker-end="url(#ah-hot)"/>
     <text class="lbl" x="360" y="204">step 4: return routes to 10.1.1.0/30 · now the reply gets back</text>
     <text class="lbl s" x="0" y="244">Every hop, both directions, by hand. Lab 5.2 replaces all of it with one BGP session.</text>

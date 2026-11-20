@@ -53,7 +53,7 @@
     <text class="lbl hot-t" x="170" y="104">iBGP lo ↔ lo</text>
     <text class="lbl" x="170" y="240">OSPF carries loopbacks and links</text>
     <text class="lbl" x="170" y="256">iBGP full mesh between loopbacks</text>
-    <text class="zt" x="380" y="4">R1–R3 LINK DOWN</text>
+    <text class="zt" x="380" y="4">R1-R3 LINK DOWN</text>
     <rect class="box" x="380" y="40" width="110" height="48" rx="4"/>
     <text x="435" y="60">r1</text>
     <text class="lbl" x="435" y="76">lo 10.255.0.1</text>
@@ -71,7 +71,7 @@
     <text class="lbl bad-t" x="550" y="50">✕ link down</text>
     <path class="hot dash" d="M452,88 L537,170 M563,170 L648,88"/>
     <text class="lbl hot-t" x="550" y="240">OSPF reroutes via r2</text>
-    <text class="lbl hot-t" x="550" y="256">the r1–r3 session stays up</text>
+    <text class="lbl hot-t" x="550" y="256">the r1-r3 session stays up</text>
     <text class="zt" x="0" y="292">EXP B · REMOVE OSPF</text>
     <rect class="fill-bad" x="0" y="304" width="720" height="26" rx="4"/>
     <text x="360" y="321">loopbacks vanish → next hops inaccessible → iBGP sessions drop</text>

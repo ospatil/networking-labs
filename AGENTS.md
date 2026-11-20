@@ -4,7 +4,7 @@ This is the shared instruction source for Codex, Claude, and other assistants. K
 
 ## Lab workflow
 
-- Read `README.md` for setup, current state, and commands; `learning-plan.md` for objectives; and `topologies.md` for the relevant topology.
+- Read `README.md` for setup, current state, and commands; `learning-plan.md` for objectives; and `guide.md` for the concepts and topology behind a lab.
 - Run Containerlab and Docker commands inside the documented Ubuntu lab environment. Use only one deployed lab at a time unless resources permit more.
 - Use the README's deployment and cleanup commands. Simulate failures with interface changes or packet drops as documented; stopping containers can leave links broken.
 - After changing a lab, run `tests/verify-labs.sh` with a regex selecting the affected labs in the Ubuntu environment. Report what was actually verified and any environment limits.

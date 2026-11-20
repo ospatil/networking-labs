@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | 📋 **learning-plan.md** | ← You are here — lab objectives and key concepts |
-| 🗺 **[topologies.md](topologies.md)** | Topology diagrams for every lab |
+| 🗺 **[guide.md](guide.md)** | Concepts, explanations and a diagram for every lab |
 | 📖 **[README.md](README.md)** | VM setup and step-by-step lab commands |
 
 ---
@@ -13,14 +13,14 @@
 ## Phase 1: Foundation Setup & L2 Basics
 
 ### Lab 1.1: Environment Setup
-> 🗺 [Topology](topologies.md#lab-11--first-topology) · 📖 [Commands](README.md#lab-11--first-topology)
+> 🗺 [Guide](guide.md#lab-11-first-topology) · 📖 [Commands](README.md#lab-11--first-topology)
 - Install Containerlab and Docker prerequisites
 - Pull base images (FRRouting, Linux)
 - Create first simple topology (2 nodes connected)
 - Learn Containerlab CLI basics (deploy, destroy, inspect, exec)
 
 ### Lab 1.2: Layer 2 Connectivity
-> 🗺 [Topology](topologies.md#lab-12--l2-connectivity) · 📖 [Commands](README.md#lab-12--l2-connectivity)
+> 🗺 [Guide](guide.md#lab-12-l2-connectivity) · 📖 [Commands](README.md#lab-12--l2-connectivity)
 **Goal:** Understand basic Ethernet switching
 - Create topology with 3+ hosts and a Linux bridge
 - Verify L2 connectivity with ping
@@ -35,7 +35,7 @@
 ## Phase 2: VLANs & Trunking
 
 ### Lab 2.1: Basic VLAN Configuration
-> 🗺 [Topology](topologies.md#lab-21--basic-vlans-access-ports) · 📖 [Commands](README.md#lab-21--basic-vlans)
+> 🗺 [Guide](guide.md#lab-21-basic-vlans-access-ports) · 📖 [Commands](README.md#lab-21--basic-vlans)
 **Goal:** Segment L2 networks with VLANs
 - Create topology with switch and multiple hosts
 - Configure access ports (untagged VLANs)
@@ -46,7 +46,7 @@
 **Key concepts:** VLAN IDs, access ports, broadcast domain separation
 
 ### Lab 2.2: VLAN Trunking (802.1Q)
-> 🗺 [Topology](topologies.md#lab-22--vlan-trunking-8021q) · 📖 [Commands](README.md#lab-22--vlan-trunking)
+> 🗺 [Guide](guide.md#lab-22-vlan-trunking-8021q) · 📖 [Commands](README.md#lab-22--vlan-trunking)
 **Goal:** Carry multiple VLANs over single link
 - Create two switches connected by trunk link
 - Configure 802.1Q tagging
@@ -61,7 +61,7 @@
 ## Phase 3: Layer 3 Routing
 
 ### Lab 3.1: Inter-VLAN Routing (Router on a Stick)
-> 🗺 [Topology](topologies.md#lab-31--inter-vlan-routing-router-on-a-stick) · 📖 [Commands](README.md#lab-31--inter-vlan-routing-router-on-a-stick)
+> 🗺 [Guide](guide.md#lab-31-inter-vlan-routing-router-on-a-stick) · 📖 [Commands](README.md#lab-31--inter-vlan-routing-router-on-a-stick)
 **Goal:** Route between VLANs using subinterfaces
 - Add router with subinterfaces for each VLAN
 - Configure 802.1Q subinterfaces
@@ -72,7 +72,7 @@
 **Key concepts:** Subinterfaces, default gateways, routing between subnets
 
 ### Lab 3.2: Layer 3 Switch (SVI)
-> 🗺 [Topology](topologies.md#lab-32--layer-3-switch-svis) · 📖 [Commands](README.md#lab-32--layer-3-switch-svis)
+> 🗺 [Guide](guide.md#lab-32-layer-3-switch-svis) · 📖 [Commands](README.md#lab-32--layer-3-switch-svis)
 **Goal:** Route using Switched Virtual Interfaces
 - Configure SVIs on Linux bridge/switch
 - Assign IP addresses to VLANs
@@ -82,7 +82,7 @@
 **Key concepts:** SVIs, L3 switching, routing efficiency
 
 ### Lab 3.3: Virtual Network Interfaces (ENI Concepts)
-> 🗺 [Topology](topologies.md#lab-33--eni-simulation) · 📖 [Commands](README.md#lab-33--eni-simulation)
+> 🗺 [Guide](guide.md#lab-33-eni-simulation) · 📖 [Commands](README.md#lab-33--eni-simulation)
 **Goal:** Understand dynamic interface management
 - Create containers with multiple network interfaces
 - Move an interface between running containers (simulating ENI detach and attach)
@@ -99,7 +99,7 @@
 ## Phase 4: BGP Fundamentals
 
 ### Lab 4.1: Basic BGP Peering
-> 🗺 [Topology](topologies.md#lab-41--basic-ebgp-peering) · 📖 [Commands](README.md#lab-41--basic-bgp-peering)
+> 🗺 [Guide](guide.md#lab-41-basic-ebgp-peering) · 📖 [Commands](README.md#lab-41--basic-bgp-peering)
 **Goal:** Establish first BGP session
 - Create two routers in different AS numbers
 - Configure eBGP peering
@@ -110,7 +110,7 @@
 **Key concepts:** AS numbers, BGP neighbors, prefix advertisement, next-hop
 
 ### Lab 4.2: BGP Attributes & Path Selection
-> 🗺 [Topology](topologies.md#lab-42--bgp-attributes--path-selection) · 📖 [Commands](README.md#lab-42--bgp-attributes--path-selection)
+> 🗺 [Guide](guide.md#lab-42-bgp-attributes--path-selection) · 📖 [Commands](README.md#lab-42--bgp-attributes--path-selection)
 **Goal:** Understand BGP decision process
 - Configure multiple paths to same destination
 - Manipulate AS-PATH, LOCAL_PREF, MED
@@ -121,7 +121,7 @@
 **Key concepts:** BGP attributes, best path selection, route policies
 
 ### Lab 4.3: iBGP and Route Reflectors
-> 🗺 [Topology](topologies.md#lab-43--ibgp-with-route-reflector) · 📖 [Commands](README.md#lab-43--ibgp-with-route-reflector)
+> 🗺 [Guide](guide.md#lab-43-ibgp-with-route-reflector) · 📖 [Commands](README.md#lab-43--ibgp-with-route-reflector)
 **Goal:** Scale BGP within an AS
 - Create topology with multiple routers in same AS
 - Compare the session count of an iBGP full mesh with a route reflector
@@ -132,7 +132,7 @@
 **Key concepts:** iBGP, route reflectors, BGP scaling
 
 ### Lab 4.4: OSPF Under iBGP
-> 🗺 [Topology](topologies.md#lab-44--ospf-under-ibgp) · 📖 [Commands](README.md#lab-44--ospf-under-ibgp)
+> 🗺 [Guide](guide.md#lab-44-ospf-under-ibgp) · 📖 [Commands](README.md#lab-44--ospf-under-ibgp)
 **Goal:** See why real networks run an IGP beneath iBGP
 - Run OSPF to carry loopbacks and link addresses
 - Peer iBGP between loopbacks in a full mesh
@@ -142,7 +142,7 @@
 **Key concepts:** IGP, loopback peering, recursive next hops
 
 ### Lab 4.5: Anycast
-> 🗺 [Topology](topologies.md#lab-45--anycast) · 📖 [Commands](README.md#lab-45--anycast)
+> 🗺 [Guide](guide.md#lab-45-anycast) · 📖 [Commands](README.md#lab-45--anycast)
 **Goal:** See how BGP sends users of one IP address to different servers
 - Announce the same prefix from two servers in one AS
 - Show that each user reaches a different server
@@ -159,7 +159,7 @@
 ## Phase 5: AWS Direct Connect Simulation
 
 ### Lab 5.1: Direct Connect Architecture Overview
-> 🗺 [Topology](topologies.md#lab-51--direct-connect-architecture-overview) · 📖 [Commands](README.md#lab-51--direct-connect-architecture-overview)
+> 🗺 [Guide](guide.md#lab-51-direct-connect-architecture-overview) · 📖 [Commands](README.md#lab-51--direct-connect-architecture-overview)
 **Goal:** Understand DX components
 - Map DX concepts to network primitives
 - Design lab topology mimicking AWS DX
@@ -173,7 +173,7 @@
 - VPC routing
 
 ### Lab 5.2: Private Virtual Interface (VIF)
-> 🗺 [Topology](topologies.md#lab-52--private-vif) · 📖 [Commands](README.md#lab-52--private-vif)
+> 🗺 [Guide](guide.md#lab-52-private-vif) · 📖 [Commands](README.md#lab-52--private-vif)
 **Goal:** Simulate private VIF to VPC
 - Create 802.1Q trunk between customer and AWS edge
 - Configure VLAN for private VIF (e.g., VLAN 100)
@@ -186,7 +186,7 @@
 **Key concepts:** Private VIF, VPC integration, private IP routing
 
 ### Lab 5.3: Public Virtual Interface
-> 🗺 [Topology](topologies.md#lab-53--public-vif) · 📖 [Commands](README.md#lab-53--public-vif)
+> 🗺 [Guide](guide.md#lab-53-public-vif) · 📖 [Commands](README.md#lab-53--public-vif)
 **Goal:** Simulate public VIF for AWS services
 - Add second VLAN on same trunk (e.g., VLAN 200)
 - Configure public VIF with public peering IPs, and AS 7224 on the AWS side
@@ -199,7 +199,7 @@
 **Key concepts:** Public VIF, public AWS endpoints, BGP filtering
 
 ### Lab 5.4: Transit Virtual Interface with TGW
-> 🗺 [Topology](topologies.md#lab-54--transit-vif-tgw) · 📖 [Commands](README.md#lab-54--transit-vif-tgw)
+> 🗺 [Guide](guide.md#lab-54-transit-vif-tgw) · 📖 [Commands](README.md#lab-54--transit-vif-tgw)
 **Goal:** Multi-VPC routing via Transit Gateway
 - Simulate multiple VPCs
 - Create transit VIF to TGW (on real DX, through a Direct Connect gateway)
@@ -210,7 +210,7 @@
 **Key concepts:** Transit Gateway, centralized routing, multi-VPC connectivity
 
 ### Lab 5.5: Advanced DX Scenarios
-> 🗺 [Topology](topologies.md#lab-55--advanced-dx-redundant-connections) · 📖 [Commands](README.md#lab-55--redundant-dx-connections)
+> 🗺 [Guide](guide.md#lab-55-advanced-dx-redundant-connections) · 📖 [Commands](README.md#lab-55--redundant-dx-connections)
 **Goal:** Production-like configurations
 - Use AWS's local preference communities (7224:7100/7200/7300) for route control
 - Configure AS-PATH prepending for traffic engineering
@@ -222,7 +222,7 @@
 **Key concepts:** High availability, traffic engineering, operational best practices
 
 ### Lab 5.6: ENI Simulation in VPC Context
-> 🗺 [Topology](topologies.md#lab-56--eni-simulation-in-vpc) · 📖 [Commands](README.md#lab-56--eni-simulation-in-vpc)
+> 🗺 [Guide](guide.md#lab-56-eni-simulation-in-vpc) · 📖 [Commands](README.md#lab-56--eni-simulation-in-vpc)
 **Goal:** Simulate AWS ENI behavior in VPC
 - Create VPC topology with multiple subnets
 - Configure instances with multiple ENIs
@@ -241,7 +241,7 @@
 - Source/destination check on forwarding instances
 
 ### Lab 5.7: Direct Connect Gateway
-> 🗺 [Topology](topologies.md#lab-57--direct-connect-gateway) · 📖 [Commands](README.md#lab-57--direct-connect-gateway)
+> 🗺 [Guide](guide.md#lab-57-direct-connect-gateway) · 📖 [Commands](README.md#lab-57--direct-connect-gateway)
 **Goal:** Reach VPCs in several Regions over one private VIF
 - Model the gateway as route reflectors outside the data path
 - Filter a VGW association with allowed prefixes
@@ -251,7 +251,7 @@
 **Key concepts:** Control plane and data plane separation, allowed prefixes, multi-Region connectivity
 
 ### Lab 5.8: Site-to-Site VPN as a Backup
-> 🗺 [Topology](topologies.md#lab-58--site-to-site-vpn-as-a-backup) · 📖 [Commands](README.md#lab-58--site-to-site-vpn-as-a-backup)
+> 🗺 [Guide](guide.md#lab-58-site-to-site-vpn-as-a-backup) · 📖 [Commands](README.md#lab-58--site-to-site-vpn-as-a-backup)
 **Goal:** Fail over from Direct Connect to a VPN
 - Run BGP over a tunnel across a simulated internet (GRE stands in for IPsec)
 - See that AS-PATH can't move traffic onto the VPN, but a longer prefix can
@@ -260,7 +260,7 @@
 **Key concepts:** VPC route priority, longest prefix match, tunnel overhead
 
 ### Lab 5.9: BGP MD5 and Jumbo Frames
-> 🗺 [Topology](topologies.md#lab-59--bgp-md5-and-jumbo-frames) · 📖 [Commands](README.md#lab-59--bgp-md5-and-jumbo-frames)
+> 🗺 [Guide](guide.md#lab-59-bgp-md5-and-jumbo-frames) · 📖 [Commands](README.md#lab-59--bgp-md5-and-jumbo-frames)
 **Goal:** Practice two VIF settings that fail in confusing ways
 - Diagnose a BGP MD5 key mismatch
 - Raise the MTU hop by hop to enable jumbo frames
@@ -269,7 +269,7 @@
 **Key concepts:** BGP authentication, private VIF MTU (1500 or 9001), transit VIF MTU (1500 or 8500), path MTU discovery
 
 ### Lab 5.10: Dual-Stack VIF
-> 🗺 [Topology](topologies.md#lab-510--dual-stack-vif) · 📖 [Commands](README.md#lab-510--dual-stack-vif)
+> 🗺 [Guide](guide.md#lab-510-dual-stack-vif) · 📖 [Commands](README.md#lab-510--dual-stack-vif)
 **Goal:** Run IPv4 and IPv6 over one VIF
 - Configure one BGP session per address family
 - Route IPv6 end to end
@@ -282,24 +282,24 @@
 ## Phase 6: Advanced Topics (Optional)
 
 ### Lab 6.1: ECMP and Load Balancing
-> 🗺 [Topology](topologies.md#lab-61--ecmp--load-balancing-over-dx) · 📖 [Commands](README.md#lab-61--ecmp--load-balancing-over-dx)
+> 🗺 [Guide](guide.md#lab-61-ecmp--load-balancing-over-dx) · 📖 [Commands](README.md#lab-61--ecmp--load-balancing-over-dx)
 - Multiple equal-cost paths over DX
 - BGP multipath configuration
 - Traffic distribution testing
 
 ### Lab 6.2: QoS and Traffic Shaping
-> 🗺 [Topology](topologies.md#lab-62--qos--traffic-shaping) · 📖 [Commands](README.md#lab-62--qos--traffic-shaping)
+> 🗺 [Guide](guide.md#lab-62-qos--traffic-shaping) · 📖 [Commands](README.md#lab-62--qos--traffic-shaping)
 - DSCP marking at the customer router (AWS Direct Connect has no managed QoS)
 - Rate limiting and shaping
 - Priority queuing
 
 ### Lab 6.3: Monitoring and Troubleshooting
-> 🗺 [Topology](topologies.md#lab-63--monitoring--troubleshooting) · 📖 [Commands](README.md#lab-63--monitoring--troubleshooting)
+> 🗺 [Guide](guide.md#lab-63-monitoring--troubleshooting) · 📖 [Commands](README.md#lab-63--monitoring--troubleshooting)
 - BGP session monitoring
 - Common failure scenarios and resolution
 
 ### Lab 6.4: Advanced ENI Patterns
-> 🗺 [Topology](topologies.md#lab-64--advanced-eni-patterns) · 📖 [Commands](README.md#lab-64--advanced-eni-patterns)
+> 🗺 [Guide](guide.md#lab-64-advanced-eni-patterns) · 📖 [Commands](README.md#lab-64--advanced-eni-patterns)
 **Goal:** Complex multi-interface scenarios
 - Implement active/passive appliance failover with a floating IP
 - Create multi-tier applications with ENI isolation
@@ -309,7 +309,7 @@
 **Key concepts:** Advanced HA, per-interface security, trunking
 
 ### Lab 6.5: Resiliency: LAGs and Multiple Locations
-> 🗺 [Topology](topologies.md#lab-65--resiliency-lags-and-multiple-locations) · 📖 [Commands](README.md#lab-65--resiliency-lags-and-multiple-locations)
+> 🗺 [Guide](guide.md#lab-65-resiliency-lags-and-multiple-locations) · 📖 [Commands](README.md#lab-65--resiliency-lags-and-multiple-locations)
 **Goal:** Tell what a LAG protects you from, and what it doesn't
 - Build a LACP LAG to one location and a second connection to another
 - Survive a failed LAG port

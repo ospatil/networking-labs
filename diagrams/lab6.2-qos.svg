@@ -53,7 +53,7 @@
     <text class="lbl" x="350" y="134">DSCP</text>
     <text class="lbl" x="585" y="134">HTB class on eth2</text>
     <rect class="box" x="0" y="144" width="250" height="32" rx="4"/>
-    <text x="125" y="164">UDP 5060, 10000–20000 · VoIP</text>
+    <text x="125" y="164">UDP 5060, 10000-20000 · VoIP</text>
     <line class="hot" x1="250" y1="160" x2="288" y2="160" marker-end="url(#ah-hot)"/>
     <rect class="fill-hot" x="290" y="144" width="120" height="32" rx="4"/>
     <text x="350" y="164">EF 46</text>

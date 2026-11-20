@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | 📋 **[learning-plan.md](learning-plan.md)** | Lab objectives, key concepts, and AWS mappings for each lab |
-| 🗺 **[topologies.md](topologies.md)** | Topology diagrams for every lab |
+| 🗺 **[guide.md](guide.md)** | Concepts, explanations and a diagram for every lab |
 | 📖 **README.md** | ← You are here — environment setup and step-by-step lab commands |
 
 ---
@@ -18,6 +18,7 @@
 
 - The labs haven't been started.
 - Every lab's topology diagram is a hand-drawn SVG in `diagrams/`, in the card style of the TIL repo's SA Pro study cards. When a lab changes, update its SVG by hand.
+- `guide.md` is gaining a concise explanation for each lab: the idea, concepts (each explained once, where it first appears), how it works, a bold lead stating what's counterintuitive, an AWS line, and optional detail in a collapsed section. Phase 1 and Lab 5.8 are done. The rest follows one phase per commit, written to the TIL repo's `AGENTS.md` writing rules, with AWS claims checked against AWS docs.
 - Next action: set up the environment below, then start Lab 1.1.
 
 ---
@@ -150,11 +151,11 @@ networking-labs/
 ├── setup-ubuntu.sh             ← Run this on EC2 / Proxmox / any Ubuntu (builds lab images)
 ├── README.md                   ← This file
 ├── learning-plan.md            ← Lab objectives and AWS mappings
-├── topologies.md               ← Topology diagrams for every lab
+├── guide.md                    ← Concepts, explanations and diagrams
 ├── CHEATSHEET.md               ← Quick command reference
 ├── AGENTS.md                   ← Assistant instructions (CLAUDE.md imports it)
 │
-├── diagrams/                   ← SVG topology diagrams used by topologies.md
+├── diagrams/                   ← SVG topology diagrams used by guide.md
 │
 ├── phase1/                     ← L2 Basics
 │   ├── lab1.1-first-topology.clab.yml
@@ -277,7 +278,7 @@ Use `ip link set <interface> down` inside a node, or `iptables` to drop traffic 
 **What you'll learn:** How Ethernet works. MAC addresses, ARP, broadcast domains.
 
 #### Lab 1.1 — First Topology
-> 📋 [Learning objectives](learning-plan.md#lab-11-environment-setup) · 🗺 [Topology](topologies.md#lab-11--first-topology)
+> 📋 [Learning objectives](learning-plan.md#lab-11-environment-setup) · 🗺 [Guide](guide.md#lab-11-first-topology)
 
 Containerlab doesn't create bridges, so create this lab's bridge first:
 
@@ -297,7 +298,7 @@ ping 192.168.1.2
 When you're done, destroy the lab and run `sudo ip link del bridge1`.
 
 #### Lab 1.2 — L2 Connectivity
-> 📋 [Learning objectives](learning-plan.md#lab-12-layer-2-connectivity) · 🗺 [Topology](topologies.md#lab-12--l2-connectivity)
+> 📋 [Learning objectives](learning-plan.md#lab-12-layer-2-connectivity) · 🗺 [Guide](guide.md#lab-12-l2-connectivity)
 
 ```bash
 sudo ip link add sw1 type bridge && sudo ip link set sw1 up
@@ -315,7 +316,7 @@ When you're done, destroy the lab and run `sudo ip link del sw1`.
 **What you'll learn:** How VLANs segment broadcast domains. How 802.1Q tags work on trunk links.
 
 #### Lab 2.1 — Basic VLANs
-> 📋 [Learning objectives](learning-plan.md#lab-21-basic-vlan-configuration) · 🗺 [Topology](topologies.md#lab-21--basic-vlans-access-ports)
+> 📋 [Learning objectives](learning-plan.md#lab-21-basic-vlan-configuration) · 🗺 [Guide](guide.md#lab-21-basic-vlans-access-ports)
 
 ```bash
 cd ~/networking-labs/phase2
@@ -325,7 +326,7 @@ sudo containerlab deploy -t lab2.1-vlans.clab.yml
 **Key exercise:** Confirm sales1 cannot ping eng1 even though they're on the same switch. Use `bridge vlan show` inside the switch container to see port VLAN assignments.
 
 #### Lab 2.2 — VLAN Trunking
-> 📋 [Learning objectives](learning-plan.md#lab-22-vlan-trunking-8021q) · 🗺 [Topology](topologies.md#lab-22--vlan-trunking-8021q)
+> 📋 [Learning objectives](learning-plan.md#lab-22-vlan-trunking-8021q) · 🗺 [Guide](guide.md#lab-22-vlan-trunking-8021q)
 
 ```bash
 sudo containerlab deploy -t lab2.2-trunking.clab.yml
@@ -344,7 +345,7 @@ sudo docker exec -it clab-lab2-2-trunking-sw1 tcpdump -i eth3 -n -e vlan
 **What you'll learn:** How routers connect VLANs. How AWS ENIs work using Linux network namespaces.
 
 #### Lab 3.1 — Inter-VLAN Routing (Router on a Stick)
-> 📋 [Learning objectives](learning-plan.md#lab-31-inter-vlan-routing-router-on-a-stick) · 🗺 [Topology](topologies.md#lab-31--inter-vlan-routing-router-on-a-stick)
+> 📋 [Learning objectives](learning-plan.md#lab-31-inter-vlan-routing-router-on-a-stick) · 🗺 [Guide](guide.md#lab-31-inter-vlan-routing-router-on-a-stick)
 
 ```bash
 cd ~/networking-labs/phase3
@@ -358,7 +359,7 @@ sudo docker exec clab-lab3-1-intervlan-host-v10 traceroute 10.20.0.1
 ```
 
 #### Lab 3.2 — Layer 3 Switch (SVIs)
-> 📋 [Learning objectives](learning-plan.md#lab-32-layer-3-switch-svi) · 🗺 [Topology](topologies.md#lab-32--layer-3-switch-svis)
+> 📋 [Learning objectives](learning-plan.md#lab-32-layer-3-switch-svi) · 🗺 [Guide](guide.md#lab-32-layer-3-switch-svis)
 
 ```bash
 sudo containerlab deploy -t lab3.2-svi.clab.yml
@@ -378,7 +379,7 @@ sudo docker exec clab-lab3-2-svi-l3switch ip route show
 ```
 
 #### Lab 3.3 — ENI Simulation
-> 📋 [Learning objectives](learning-plan.md#lab-33-virtual-network-interfaces-eni-concepts) · 🗺 [Topology](topologies.md#lab-33--eni-simulation)
+> 📋 [Learning objectives](learning-plan.md#lab-33-virtual-network-interfaces-eni-concepts) · 🗺 [Guide](guide.md#lab-33-eni-simulation)
 
 ```bash
 sudo containerlab deploy -t lab3.3-eni.clab.yml
@@ -413,7 +414,7 @@ Gratuitous ARP is a Linux detail: a VPC has no ARP flooding, and the VPC network
 **What you'll learn:** How BGP works. ASNs, peering, prefix advertisement, path selection, anycast.
 
 #### Lab 4.1 — Basic BGP Peering
-> 📋 [Learning objectives](learning-plan.md#lab-41-basic-bgp-peering) · 🗺 [Topology](topologies.md#lab-41--basic-ebgp-peering)
+> 📋 [Learning objectives](learning-plan.md#lab-41-basic-bgp-peering) · 🗺 [Guide](guide.md#lab-41-basic-ebgp-peering)
 
 > **Important:** The FRR config files must be in the **same directory** as the `.clab.yml` file before deploying.
 
@@ -466,7 +467,7 @@ end
 ```
 
 #### Lab 4.2 — BGP Attributes & Path Selection
-> 📋 [Learning objectives](learning-plan.md#lab-42-bgp-attributes--path-selection) · 🗺 [Topology](topologies.md#lab-42--bgp-attributes--path-selection)
+> 📋 [Learning objectives](learning-plan.md#lab-42-bgp-attributes--path-selection) · 🗺 [Guide](guide.md#lab-42-bgp-attributes--path-selection)
 
 ```bash
 sudo containerlab deploy -t lab4.2-bgp-attributes.clab.yml
@@ -524,7 +525,7 @@ clear bgp ipv4 unicast * soft in
 **More experiments:** BGP communities and MED are in the exercises at the end of `lab4.2-bgp-attributes.clab.yml`.
 
 #### Lab 4.3 — iBGP with Route Reflector
-> 📋 [Learning objectives](learning-plan.md#lab-43-ibgp-and-route-reflectors) · 🗺 [Topology](topologies.md#lab-43--ibgp-with-route-reflector)
+> 📋 [Learning objectives](learning-plan.md#lab-43-ibgp-and-route-reflectors) · 🗺 [Guide](guide.md#lab-43-ibgp-with-route-reflector)
 
 ```bash
 sudo containerlab deploy -t lab4.3-ibgp-rr.clab.yml
@@ -575,7 +576,7 @@ sudo docker exec clab-lab4-3-ibgp-rr-r1 ping -c3 -I 192.168.11.1 192.168.13.1
 **Key exercise — why route reflectors exist:** The steps at the end of `lab4.3-ibgp-rr.clab.yml` remove reflection and show routes stop propagating.
 
 #### Lab 4.4 — OSPF Under iBGP
-> 📋 [Learning objectives](learning-plan.md#lab-44-ospf-under-ibgp) · 🗺 [Topology](topologies.md#lab-44--ospf-under-ibgp)
+> 📋 [Learning objectives](learning-plan.md#lab-44-ospf-under-ibgp) · 🗺 [Guide](guide.md#lab-44-ospf-under-ibgp)
 
 Adds the usual answer to lab 4.3's next-hop problem: an IGP that carries loopbacks, so iBGP can peer between them.
 
@@ -594,7 +595,7 @@ sudo docker exec clab-lab4-4-ospf-ibgp-r1 traceroute -s 192.168.1.1 192.168.3.1
 ```
 
 #### Lab 4.5 — Anycast
-> 📋 [Learning objectives](learning-plan.md#lab-45-anycast) · 🗺 [Topology](topologies.md#lab-45--anycast)
+> 📋 [Learning objectives](learning-plan.md#lab-45-anycast) · 🗺 [Guide](guide.md#lab-45-anycast)
 
 Two servers share one IP address, and BGP decides which one each user reaches.
 
@@ -624,7 +625,7 @@ The lab file also drains a healthy site with AS path prepending. To go further, 
 > **How closely this matches AWS:** These labs teach the BGP, VLAN and routing behaviour you'd configure on your own router. AWS's side is a stand-in built from FRR routers, so its internals differ. Each lab file notes its main simplifications.
 
 #### Lab 5.1 — Direct Connect Architecture Overview
-> 📋 [Learning objectives](learning-plan.md#lab-51-direct-connect-architecture-overview) · 🗺 [Topology](topologies.md#lab-51--direct-connect-architecture-overview)
+> 📋 [Learning objectives](learning-plan.md#lab-51-direct-connect-architecture-overview) · 🗺 [Guide](guide.md#lab-51-direct-connect-architecture-overview)
 
 A static-routing walkthrough of the full DX component chain before BGP is introduced.
 
@@ -662,7 +663,7 @@ sudo docker exec clab-lab5-1-dx-overview-customer-router ping -c3 10.0.0.10
 | `ec2`              | EC2 instance in private subnet |
 
 #### Lab 5.2 — Private VIF
-> 📋 [Learning objectives](learning-plan.md#lab-52-private-virtual-interface-vif) · 🗺 [Topology](topologies.md#lab-52--private-vif)
+> 📋 [Learning objectives](learning-plan.md#lab-52-private-virtual-interface-vif) · 🗺 [Guide](guide.md#lab-52-private-vif)
 
 This is the core DX lab. The topology mirrors real AWS:
 
@@ -716,7 +717,7 @@ Without `-I`, the ping uses the peering address and fails, because AWS has no ro
 | `ec2-instance`       | EC2 instance in private subnet  |
 
 #### Lab 5.3 — Public VIF
-> 📋 [Learning objectives](learning-plan.md#lab-53-public-virtual-interface) · 🗺 [Topology](topologies.md#lab-53--public-vif)
+> 📋 [Learning objectives](learning-plan.md#lab-53-public-virtual-interface) · 🗺 [Guide](guide.md#lab-53-public-vif)
 
 Adds a second VIF (VLAN 200) on the same trunk to reach AWS public service endpoints directly over DX. Unlike a private VIF, it peers using public IPs, and the AWS side is always AS 7224.
 
@@ -765,7 +766,7 @@ sudo docker exec -it clab-lab5-3-public-vif-aws-edge \
 ```
 
 #### Lab 5.4 — Transit VIF (TGW)
-> 📋 [Learning objectives](learning-plan.md#lab-54-transit-virtual-interface-with-tgw) · 🗺 [Topology](topologies.md#lab-54--transit-vif-tgw)
+> 📋 [Learning objectives](learning-plan.md#lab-54-transit-virtual-interface-with-tgw) · 🗺 [Guide](guide.md#lab-54-transit-vif-tgw)
 
 A single DX connection reaches multiple VPCs via a Transit Gateway. On real DX, a transit VIF attaches to a Direct Connect gateway, which is associated with the TGW. Here, `aws-edge` plays both the DX router and the Direct Connect gateway's BGP role.
 
@@ -810,7 +811,7 @@ sudo docker exec clab-lab5-4-transit-vif-on-prem-router ping -c3 -I 10.100.0.1 1
 ```
 
 #### Lab 5.5 — Redundant DX Connections
-> 📋 [Learning objectives](learning-plan.md#lab-55-advanced-dx-scenarios) · 🗺 [Topology](topologies.md#lab-55--advanced-dx-redundant-connections)
+> 📋 [Learning objectives](learning-plan.md#lab-55-advanced-dx-scenarios) · 🗺 [Guide](guide.md#lab-55-advanced-dx-redundant-connections)
 
 ```bash
 sudo containerlab deploy -t lab5.5-dx-advanced.clab.yml
@@ -845,7 +846,7 @@ sudo docker exec clab-lab5-5-dx-advanced-aws-edge-1 iptables -F
 **More experiments:** failover without BFD, link failure, AWS's local preference communities, and prefix limits are in the exercises at the end of `lab5.5-dx-advanced.clab.yml`.
 
 #### Lab 5.6 — ENI Simulation in VPC
-> 📋 [Learning objectives](learning-plan.md#lab-56-eni-simulation-in-vpc-context) · 🗺 [Topology](topologies.md#lab-56--eni-simulation-in-vpc)
+> 📋 [Learning objectives](learning-plan.md#lab-56-eni-simulation-in-vpc-context) · 🗺 [Guide](guide.md#lab-56-eni-simulation-in-vpc)
 
 ```bash
 sudo containerlab deploy -t lab5.6-eni-vpc.clab.yml
@@ -874,7 +875,7 @@ sudo docker exec clab-lab5-6-eni-vpc-app-server ping -c3 10.0.3.100
 **More scenarios:** moving a whole ENI, security groups, and source/destination checks are in the exercises at the end of `lab5.6-eni-vpc.clab.yml`.
 
 #### Lab 5.7 — Direct Connect Gateway
-> 📋 [Learning objectives](learning-plan.md#lab-57-direct-connect-gateway) · 🗺 [Topology](topologies.md#lab-57--direct-connect-gateway)
+> 📋 [Learning objectives](learning-plan.md#lab-57-direct-connect-gateway) · 🗺 [Guide](guide.md#lab-57-direct-connect-gateway)
 
 One private VIF reaches VPCs in two Regions through a Direct Connect gateway, which acts as route reflectors outside the data path.
 
@@ -893,7 +894,7 @@ sudo docker exec clab-lab5-7-dx-gateway-on-prem-router traceroute -s 10.100.0.1 
 **More experiments:** allowed prefixes, why associated VPCs can't reach each other, and AWS's supernet exception are in the exercises at the end of `lab5.7-dx-gateway.clab.yml`.
 
 #### Lab 5.8 — Site-to-Site VPN as a Backup
-> 📋 [Learning objectives](learning-plan.md#lab-58-site-to-site-vpn-as-a-backup) · 🗺 [Topology](topologies.md#lab-58--site-to-site-vpn-as-a-backup)
+> 📋 [Learning objectives](learning-plan.md#lab-58-site-to-site-vpn-as-a-backup) · 🗺 [Guide](guide.md#lab-58-site-to-site-vpn-as-a-backup)
 
 For the same prefix, a VPC prefers Direct Connect over VPN, whatever the AS-PATH says. A GRE tunnel stands in for IPsec here, so nothing is encrypted.
 
@@ -915,7 +916,7 @@ sudo docker exec clab-lab5-8-vpn-backup-on-prem-router traceroute -s 10.100.0.1 
 **More experiments:** why AS-PATH can't move traffic onto the VPN, and how a longer prefix can, are in the exercises at the end of `lab5.8-vpn-backup.clab.yml`.
 
 #### Lab 5.9 — BGP MD5 and Jumbo Frames
-> 📋 [Learning objectives](learning-plan.md#lab-59-bgp-md5-and-jumbo-frames) · 🗺 [Topology](topologies.md#lab-59--bgp-md5-and-jumbo-frames)
+> 📋 [Learning objectives](learning-plan.md#lab-59-bgp-md5-and-jumbo-frames) · 🗺 [Guide](guide.md#lab-59-bgp-md5-and-jumbo-frames)
 
 AWS enables MD5 on every VIF's BGP session. A key mismatch looks like a connectivity problem, even though ping works.
 
@@ -933,7 +934,7 @@ sudo docker exec clab-lab5-9-vif-security-mtu-on-prem-router \
 **More experiments:** the MD5 mismatch, raising the MTU hop by hop, and a path MTU black hole are in the exercises at the end of `lab5.9-vif-security-mtu.clab.yml`.
 
 #### Lab 5.10 — Dual-Stack VIF
-> 📋 [Learning objectives](learning-plan.md#lab-510-dual-stack-vif) · 🗺 [Topology](topologies.md#lab-510--dual-stack-vif)
+> 📋 [Learning objectives](learning-plan.md#lab-510-dual-stack-vif) · 🗺 [Guide](guide.md#lab-510-dual-stack-vif)
 
 A VIF runs separate BGP sessions for IPv4 and IPv6, and one can fail while the other stays up.
 
@@ -951,7 +952,7 @@ sudo docker exec clab-lab5-10-ipv6-vif-on-prem-router ping -6 -c3 -I 2001:db8:a:
 **What you'll learn:** ECMP load balancing, QoS/DSCP marking, BGP fault diagnosis, advanced ENI patterns, and designing for resiliency.
 
 #### Lab 6.1 — ECMP & Load Balancing over DX
-> 📋 [Learning objectives](learning-plan.md#lab-61-ecmp-and-load-balancing) · 🗺 [Topology](topologies.md#lab-61--ecmp--load-balancing-over-dx)
+> 📋 [Learning objectives](learning-plan.md#lab-61-ecmp-and-load-balancing) · 🗺 [Guide](guide.md#lab-61-ecmp--load-balancing-over-dx)
 
 Both DX paths active simultaneously — traffic is hash-distributed across them.
 
@@ -993,7 +994,7 @@ sudo docker exec clab-lab6-1-ecmp-on-prem-router \
 ```
 
 #### Lab 6.2 — QoS & Traffic Shaping
-> 📋 [Learning objectives](learning-plan.md#lab-62-qos-and-traffic-shaping) · 🗺 [Topology](topologies.md#lab-62--qos--traffic-shaping)
+> 📋 [Learning objectives](learning-plan.md#lab-62-qos-and-traffic-shaping) · 🗺 [Guide](guide.md#lab-62-qos--traffic-shaping)
 
 DSCP marking and HTB queuing at the CPE router simulating a rate-limited DX port. AWS Direct Connect has no managed QoS, so this is about protecting traffic on your own router before it reaches your DX port.
 
@@ -1028,7 +1029,7 @@ sudo docker exec clab-lab6-2-qos-on-prem-router \
 ```
 
 #### Lab 6.3 — Monitoring & Troubleshooting
-> 📋 [Learning objectives](learning-plan.md#lab-63-monitoring-and-troubleshooting) · 🗺 [Topology](topologies.md#lab-63--monitoring--troubleshooting)
+> 📋 [Learning objectives](learning-plan.md#lab-63-monitoring-and-troubleshooting) · 🗺 [Guide](guide.md#lab-63-monitoring--troubleshooting)
 
 Intentionally broken Private VIF topology. Diagnose and fix three deliberate faults, plus an optional fourth. See `phase6/configs/FAULTS.md` for the answer key.
 
@@ -1071,7 +1072,7 @@ sudo docker exec -it clab-lab6-3-troubleshoot-aws-edge \
 Once BGP is healthy, test from the on-prem network: `ping -c3 -I 10.100.0.1 10.0.0.10`.
 
 #### Lab 6.4 — Advanced ENI Patterns
-> 📋 [Learning objectives](learning-plan.md#lab-64-advanced-eni-patterns) · 🗺 [Topology](topologies.md#lab-64--advanced-eni-patterns)
+> 📋 [Learning objectives](learning-plan.md#lab-64-advanced-eni-patterns) · 🗺 [Guide](guide.md#lab-64-advanced-eni-patterns)
 
 Four concurrent scenarios: appliance cluster failover, per-ENI security isolation, several IPs on one ENI, and a trunk ENI with a VLAN per pod.
 
@@ -1130,7 +1131,7 @@ sudo docker exec clab-lab6-4-adv-eni-eni-trunk-host tcpdump -c4 -i eth1 -n -e 'v
 ```
 
 #### Lab 6.5 — Resiliency: LAGs and Multiple Locations
-> 📋 [Learning objectives](learning-plan.md#lab-65-resiliency-lags-and-multiple-locations) · 🗺 [Topology](topologies.md#lab-65--resiliency-lags-and-multiple-locations)
+> 📋 [Learning objectives](learning-plan.md#lab-65-resiliency-lags-and-multiple-locations) · 🗺 [Guide](guide.md#lab-65-resiliency-lags-and-multiple-locations)
 
 A LAG adds bandwidth and survives a failed port, but all its ports land on one AWS device. Only a second location survives losing that device.
 
