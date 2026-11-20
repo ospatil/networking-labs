@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 362" width="752" height="362" role="img" aria-label="Lab 4.4 OSPF under iBGP. r1, r2 and r3 in AS 65000 form a triangle of links 10.0.12.0/30, 10.0.23.0/30 and 10.0.13.0/30. OSPF carries the loopbacks 10.255.0.1, .2 and .3, and iBGP peers between loopbacks. r1 originates 192.168.1.0/24 and r3 originates 192.168.3.0/24. When the r1 to r3 link goes down, OSPF reroutes via r2 and the iBGP session stays up. Removing OSPF makes the loopbacks and next hops unreachable, so sessions drop.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="362" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">NORMAL · iBGP PEERS BETWEEN LOOPBACKS</text>
+    <rect class="box" x="0" y="40" width="110" height="48" rx="4"/>
+    <text x="55" y="60">r1</text>
+    <text class="lbl" x="55" y="76">lo 10.255.0.1</text>
+    <rect class="box" x="230" y="40" width="110" height="48" rx="4"/>
+    <text x="285" y="60">r3</text>
+    <text class="lbl" x="285" y="76">lo 10.255.0.3</text>
+    <rect class="box" x="115" y="170" width="110" height="48" rx="4"/>
+    <text x="170" y="190">r2</text>
+    <text class="lbl" x="170" y="206">lo 10.255.0.2</text>
+    <line class="ln" x1="55" y1="88" x2="140" y2="170"/>
+    <line class="ln" x1="285" y1="88" x2="200" y2="170"/>
+    <text class="lbl" x="62" y="140">10.0.12.0/30</text>
+    <text class="lbl" x="278" y="140">10.0.23.0/30</text>
+    <line class="ln" x1="110" y1="56" x2="230" y2="56"/>
+    <text class="lbl" x="170" y="50">10.0.13.0/30</text>
+    <line class="hot dash" x1="110" y1="74" x2="230" y2="74"/>
+    <text class="lbl hot-t" x="170" y="104">iBGP lo ↔ lo</text>
+    <text class="lbl" x="170" y="240">OSPF carries loopbacks and links</text>
+    <text class="lbl" x="170" y="256">iBGP full mesh between loopbacks</text>
+    <text class="zt" x="380" y="4">R1–R3 LINK DOWN</text>
+    <rect class="box" x="380" y="40" width="110" height="48" rx="4"/>
+    <text x="435" y="60">r1</text>
+    <text class="lbl" x="435" y="76">lo 10.255.0.1</text>
+    <rect class="box" x="610" y="40" width="110" height="48" rx="4"/>
+    <text x="665" y="60">r3</text>
+    <text class="lbl" x="665" y="76">lo 10.255.0.3</text>
+    <rect class="box" x="495" y="170" width="110" height="48" rx="4"/>
+    <text x="550" y="190">r2</text>
+    <text class="lbl" x="550" y="206">lo 10.255.0.2</text>
+    <line class="ln" x1="435" y1="88" x2="520" y2="170"/>
+    <line class="ln" x1="665" y1="88" x2="580" y2="170"/>
+    <text class="lbl" x="442" y="140">10.0.12.0/30</text>
+    <text class="lbl" x="658" y="140">10.0.23.0/30</text>
+    <line class="bad dash" x1="490" y1="56" x2="610" y2="56"/>
+    <text class="lbl bad-t" x="550" y="50">✕ link down</text>
+    <path class="hot dash" d="M452,88 L537,170 M563,170 L648,88"/>
+    <text class="lbl hot-t" x="550" y="240">OSPF reroutes via r2</text>
+    <text class="lbl hot-t" x="550" y="256">the r1–r3 session stays up</text>
+    <text class="zt" x="0" y="292">EXP B · REMOVE OSPF</text>
+    <rect class="fill-bad" x="0" y="304" width="720" height="26" rx="4"/>
+    <text x="360" y="321">loopbacks vanish → next hops inaccessible → iBGP sessions drop</text>
+  </g>
+</svg>

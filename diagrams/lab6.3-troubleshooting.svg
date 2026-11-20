@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 308" width="752" height="308" role="img" aria-label="Lab 6.3 troubleshooting. The private VIF topology from lab 5.2, on-prem-router AS 65001 over VLAN 100 to aws-edge, then vpc-gw and ec2 10.0.0.10, deploys with faults in the BGP configs. Work down the checks: is the BGP session up, can you reach the peer IP, is TCP 179 open, are routes advertised and received, do routes reach vpc-gw, and do packets arrive at the edge. Test from 10.100.0.1, not the peering address. The answer key is phase6/configs/FAULTS.md.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="308" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">THE LAB 5.2 PRIVATE VIF ON VLAN 100 · DEPLOYS BROKEN</text>
+    <rect class="fill-bad" x="0" y="20" width="150" height="48" rx="4"/>
+    <text x="75" y="40">on-prem-router</text>
+    <text class="lbl bad-t" x="75" y="56">AS 65001</text>
+    <rect class="fill-bad" x="190" y="20" width="150" height="48" rx="4"/>
+    <text x="265" y="40">aws-edge</text>
+    <text class="lbl bad-t" x="265" y="56">AS 64512</text>
+    <rect class="fill-bad" x="380" y="20" width="150" height="48" rx="4"/>
+    <text x="455" y="40">vpc-gw</text>
+    <text class="lbl bad-t" x="455" y="56">10.0.0.254</text>
+    <rect class="box" x="570" y="20" width="150" height="48" rx="4"/>
+    <text x="645" y="40">ec2</text>
+    <text class="lbl" x="645" y="56">10.0.0.10</text>
+    <line class="bad" x1="150" y1="44" x2="190" y2="44"/>
+    <line class="bad" x1="340" y1="44" x2="380" y2="44"/>
+    <line class="ln" x1="530" y1="44" x2="570" y2="44"/>
+    <text class="lbl bad-t" x="285" y="88">config files for these three are broken</text>
+    <text class="zt" x="0" y="120">WORK DOWN THE STACK, ONE QUESTION AT A TIME</text>
+    <rect class="box" x="0" y="136" width="230" height="48" rx="4"/>
+    <text x="115" y="156">1 · session up?</text>
+    <text class="lbl" x="115" y="172">show bgp summary</text>
+    <line class="ln" x1="230" y1="160" x2="243" y2="160" marker-end="url(#ah)"/>
+    <rect class="box" x="245" y="136" width="230" height="48" rx="4"/>
+    <text x="360" y="156">2 · peer IP reachable?</text>
+    <text class="lbl" x="360" y="172">ping 169.254.100.2</text>
+    <line class="ln" x1="475" y1="160" x2="488" y2="160" marker-end="url(#ah)"/>
+    <rect class="box" x="490" y="136" width="230" height="48" rx="4"/>
+    <text x="605" y="156">3 · TCP 179 open?</text>
+    <text class="lbl" x="605" y="172">tcpdump port 179</text>
+    <rect class="box" x="0" y="200" width="230" height="48" rx="4"/>
+    <text x="115" y="220">4 · routes exchanged?</text>
+    <text class="lbl" x="115" y="236">PfxRcd / PfxSnt</text>
+    <line class="ln" x1="230" y1="224" x2="243" y2="224" marker-end="url(#ah)"/>
+    <rect class="box" x="245" y="200" width="230" height="48" rx="4"/>
+    <text x="360" y="220">5 · routes reach vpc-gw?</text>
+    <text class="lbl" x="360" y="236">show ip route on vpc-gw</text>
+    <line class="ln" x1="475" y1="224" x2="488" y2="224" marker-end="url(#ah)"/>
+    <rect class="box" x="490" y="200" width="230" height="48" rx="4"/>
+    <text x="605" y="220">6 · packets at the edge?</text>
+    <text class="lbl" x="605" y="236">tcpdump on aws-edge</text>
+    <path class="ln" d="M690,184 V192 H115 V198" marker-end="url(#ah)"/>
+    <text class="lbl s" x="0" y="270">Test from 10.100.0.1, not the peering address. Answer key: phase6/configs/FAULTS.md.</text>
+  </g>
+</svg>

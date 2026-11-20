@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 502" width="752" height="502" role="img" aria-label="Lab 4.5 anycast. user-a 192.168.1.10 sits behind isp-a AS 65010, and user-b 192.168.2.10 behind isp-b AS 65020. isp-a and isp-b peer over 10.0.12.0/30. server1 behind isp-a and server2 behind isp-b are both in AS 65100 and both announce 203.0.113.0/24 with 203.0.113.1, so each user reaches the closer server. If the service on server1 fails while its route stays, user-a is black-holed. Withdrawing the route moves user-a to server2. Two prepends on server1 drain it; one prepend ties the AS path length and the older path decides.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="502" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">EACH USER REACHES THE SERVER FEWEST AS HOPS AWAY</text>
+    <rect class="box" x="0" y="20" width="150" height="48" rx="4"/>
+    <text x="75" y="40">user-a</text>
+    <text class="lbl" x="75" y="56">192.168.1.10</text>
+    <rect class="box" x="570" y="20" width="150" height="48" rx="4"/>
+    <text x="645" y="40">user-b</text>
+    <text class="lbl" x="645" y="56">192.168.2.10</text>
+    <rect class="box" x="190" y="20" width="150" height="48" rx="4"/>
+    <text x="265" y="40">isp-a</text>
+    <text class="lbl" x="265" y="56">AS 65010</text>
+    <rect class="box" x="380" y="20" width="150" height="48" rx="4"/>
+    <text x="455" y="40">isp-b</text>
+    <text class="lbl" x="455" y="56">AS 65020</text>
+    <rect class="fill-hot" x="190" y="130" width="150" height="56" rx="4"/>
+    <text x="265" y="146">server1</text>
+    <text class="lbl" x="265" y="162">AS 65100</text>
+    <text class="lbl" x="265" y="178">203.0.113.1</text>
+    <rect class="fill-hot" x="380" y="130" width="150" height="56" rx="4"/>
+    <text x="455" y="146">server2</text>
+    <text class="lbl" x="455" y="162">AS 65100</text>
+    <text class="lbl" x="455" y="178">203.0.113.1</text>
+    <line class="hot" x1="150" y1="44" x2="190" y2="44"/>
+    <line class="hot" x1="570" y1="44" x2="530" y2="44"/>
+    <line class="ln" x1="340" y1="44" x2="380" y2="44"/>
+    <text class="lbl" x="360" y="84">10.0.12.0/30</text>
+    <line class="hot" x1="265" y1="68" x2="265" y2="128" marker-end="url(#ah-hot)"/>
+    <line class="hot" x1="455" y1="68" x2="455" y2="128" marker-end="url(#ah-hot)"/>
+    <text class="lbl e" x="259" y="104">10.0.1.0/30</text>
+    <text class="lbl s" x="461" y="104">10.0.2.0/30</text>
+    <text class="lbl s" x="0" y="208">Both servers announce 203.0.113.0/24, so the users need no change when a server goes away.</text>
+    <text class="zt" x="0" y="242">EXP A · SERVICE FAILS, ROUTE STAYS</text>
+    <rect class="box" x="0" y="258" width="150" height="48" rx="4"/>
+    <text x="75" y="286">user-a</text>
+    <rect class="box" x="190" y="258" width="150" height="48" rx="4"/>
+    <text x="265" y="278">isp-a</text>
+    <text class="lbl" x="265" y="294">still prefers server1</text>
+    <rect class="fill-bad" x="380" y="258" width="150" height="48" rx="4"/>
+    <text x="455" y="278">server1</text>
+    <text class="lbl bad-t" x="455" y="294">iptables DROP</text>
+    <line class="bad" x1="150" y1="282" x2="188" y2="282" marker-end="url(#ah-bad)"/>
+    <line class="bad" x1="340" y1="282" x2="378" y2="282" marker-end="url(#ah-bad)"/>
+    <text class="lbl s bad-t" x="546" y="286">black-holed</text>
+    <text class="zt" x="0" y="336">EXP B · WITHDRAW THE ROUTE</text>
+    <rect class="box" x="0" y="352" width="150" height="48" rx="4"/>
+    <text x="75" y="380">user-a</text>
+    <rect class="box" x="190" y="352" width="150" height="48" rx="4"/>
+    <text x="265" y="380">isp-a</text>
+    <rect class="box" x="380" y="352" width="150" height="48" rx="4"/>
+    <text x="455" y="380">isp-b</text>
+    <rect class="fill-hot" x="570" y="352" width="150" height="48" rx="4"/>
+    <text x="645" y="372">server2</text>
+    <text class="lbl hot-t" x="645" y="388">longer path, works</text>
+    <line class="hot" x1="150" y1="376" x2="188" y2="376" marker-end="url(#ah-hot)"/>
+    <line class="hot" x1="340" y1="376" x2="378" y2="376" marker-end="url(#ah-hot)"/>
+    <line class="hot" x1="530" y1="376" x2="568" y2="376" marker-end="url(#ah-hot)"/>
+    <text class="zt" x="0" y="430">EXP C · DRAIN SERVER1 BY PREPENDING</text>
+    <text class="lbl s" x="0" y="452">Two prepends: both users reach server2. One prepend: isp-a&#x27;s two paths tie on length, so the older path decides.</text>
+  </g>
+</svg>

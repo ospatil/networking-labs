@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 452" width="752" height="452" role="img" aria-label="Lab 4.2 BGP attributes. router-a in AS 65001 originates 192.168.1.0/24. router-c in AS 65003 has two paths: direct over 10.0.13.0/30 with AS path 65001, which wins by default, and via router-b in AS 65002 with AS path 65002 65001. The best-path order is LOCAL_PREF, then AS path length, then MED, then tie-breakers. Experiment A prepends on router-a so the path via router-b wins. Experiment B sets LOCAL_PREF 200 on router-c so the direct path wins again. Experiment D ties the AS paths and uses always-compare-med so the lower MED wins. Experiment C tags routes with community 65001:100 and router-b filters on it.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="452" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">TWO PATHS FROM ROUTER-C TO 192.168.1.0/24</text>
+    <rect class="box" x="285" y="20" width="150" height="48" rx="4"/>
+    <text x="360" y="40">router-b</text>
+    <text class="lbl" x="360" y="56">AS 65002</text>
+    <rect class="box" x="0" y="110" width="150" height="56" rx="4"/>
+    <text x="75" y="126">router-a</text>
+    <text class="lbl" x="75" y="142">AS 65001</text>
+    <text class="lbl" x="75" y="158">192.168.1.0/24</text>
+    <rect class="box" x="570" y="110" width="150" height="56" rx="4"/>
+    <text x="645" y="126">router-c</text>
+    <text class="lbl" x="645" y="142">AS 65003</text>
+    <text class="lbl" x="645" y="158">172.16.3.0/24</text>
+    <path class="ln" d="M75,110 V44 H285"/>
+    <path class="ln" d="M435,44 H645 V110"/>
+    <text class="lbl" x="180" y="36">10.0.12.0/30</text>
+    <text class="lbl" x="540" y="36">10.0.23.0/30</text>
+    <text class="lbl" x="360" y="90">via router-b · AS path 65002 65001</text>
+    <line class="hot" x1="150" y1="138" x2="570" y2="138" marker-start="url(#ah-hot)"/>
+    <text class="lbl hot-t" x="360" y="130">direct · AS path 65001 · best by default</text>
+    <text class="lbl" x="360" y="156">10.0.13.0/30</text>
+    <text class="zt" x="0" y="206">BEST-PATH ORDER · THE FIRST DIFFERENCE DECIDES</text>
+    <rect class="box" x="0" y="222" width="162" height="48" rx="4"/>
+    <text x="81" y="242">LOCAL_PREF</text>
+    <text class="lbl" x="81" y="258">higher wins</text>
+    <rect class="fill-hot" x="186" y="222" width="162" height="48" rx="4"/>
+    <text x="267" y="242">AS path length</text>
+    <text class="lbl hot-t" x="267" y="258">shorter wins</text>
+    <rect class="box" x="372" y="222" width="162" height="48" rx="4"/>
+    <text x="453" y="242">MED</text>
+    <text class="lbl" x="453" y="258">lower wins</text>
+    <rect class="box" x="558" y="222" width="162" height="48" rx="4"/>
+    <text x="639" y="242">Tie-breakers</text>
+    <text class="lbl" x="639" y="258">older path, router ID</text>
+    <line class="ln" x1="162" y1="246" x2="184" y2="246" marker-end="url(#ah)"/>
+    <line class="ln" x1="348" y1="246" x2="370" y2="246" marker-end="url(#ah)"/>
+    <line class="ln" x1="534" y1="246" x2="556" y2="246" marker-end="url(#ah)"/>
+    <text class="lbl" x="81" y="290">Exp B: 200 on router-c</text>
+    <text class="lbl" x="81" y="306">→ direct wins again</text>
+    <text class="lbl" x="267" y="290">Exp A: prepend on router-a</text>
+    <text class="lbl" x="267" y="306">→ via router-b wins</text>
+    <text class="lbl" x="453" y="290">Exp D: tie the AS paths,</text>
+    <text class="lbl" x="453" y="306">always-compare-med</text>
+    <text class="lbl" x="639" y="290">decide only when</text>
+    <text class="lbl" x="639" y="306">all else ties</text>
+    <text class="zt" x="0" y="346">EXP C · A COMMUNITY TAGS THE ROUTE, POLICY MATCHES THE TAG</text>
+    <rect class="box" x="0" y="362" width="200" height="48" rx="4"/>
+    <text x="100" y="382">router-a</text>
+    <text class="lbl" x="100" y="398">set community 65001:100</text>
+    <rect class="fill-hot" x="260" y="362" width="200" height="48" rx="4"/>
+    <text x="360" y="382">router-b</text>
+    <text class="lbl hot-t" x="360" y="398">out to C: match tag, else deny</text>
+    <rect class="box" x="520" y="362" width="200" height="48" rx="4"/>
+    <text x="620" y="382">router-c</text>
+    <text class="lbl" x="620" y="398">path via B only if tagged</text>
+    <line class="hot" x1="200" y1="386" x2="258" y2="386" marker-end="url(#ah-hot)"/>
+    <line class="hot" x1="460" y1="386" x2="518" y2="386" marker-end="url(#ah-hot)"/>
+  </g>
+</svg>

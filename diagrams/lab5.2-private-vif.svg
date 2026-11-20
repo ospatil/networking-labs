@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 294" width="752" height="294" role="img" aria-label="Lab 5.2 private VIF. on-prem-router in AS 65001 trunks VLAN 100 through dx-location, a layer 2 bridge with no IP, to aws-edge-router in AS 64512. eBGP runs over VLAN 100 between 169.254.100.1 and 169.254.100.2, and iBGP between aws-edge-router and vpc-gateway over 10.200.0.0/30. On-prem advertises 10.100.0.0/24 and AWS advertises 10.0.0.0/24, where ec2-instance is 10.0.0.10. traceroute shows aws-edge, vpc-gateway and EC2, never dx-location.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="294" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">ONE eBGP SESSION OVER VLAN 100, CARRIED THROUGH AN L2 DX LOCATION</text>
+    <rect class="box" x="0" y="76" width="128" height="56" rx="4"/>
+    <text x="64" y="92">on-prem-router</text>
+    <text class="lbl" x="64" y="108">AS 65001</text>
+    <text class="lbl" x="64" y="124">10.100.0.0/24</text>
+    <rect class="ghost" x="148" y="76" width="128" height="56" rx="4"/>
+    <text x="212" y="92">dx-location</text>
+    <text class="lbl" x="212" y="108">L2 bridge</text>
+    <text class="lbl" x="212" y="124">no IP</text>
+    <rect class="box" x="296" y="76" width="128" height="56" rx="4"/>
+    <text x="360" y="100">aws-edge-router</text>
+    <text class="lbl" x="360" y="116">AS 64512</text>
+    <rect class="box" x="444" y="76" width="128" height="56" rx="4"/>
+    <text x="508" y="100">vpc-gateway</text>
+    <text class="lbl" x="508" y="116">10.0.0.254</text>
+    <rect class="box" x="592" y="76" width="128" height="56" rx="4"/>
+    <text x="656" y="100">ec2-instance</text>
+    <text class="lbl" x="656" y="116">10.0.0.10/24</text>
+    <line class="hot" x1="128" y1="104" x2="148" y2="104"/>
+    <line class="hot" x1="276" y1="104" x2="296" y2="104"/>
+    <line class="ln" x1="424" y1="104" x2="444" y2="104"/>
+    <line class="ln" x1="572" y1="104" x2="592" y2="104"/>
+    <path class="hot dash" d="M64,76 V44 H350 V76"/>
+    <text class="lbl hot-t" x="207" y="36">eBGP · VLAN 100 · 169.254.100.1 ↔ .2</text>
+    <path class="ln dash" d="M380,76 V54 H508 V76"/>
+    <text class="lbl" x="444" y="48">iBGP · 10.200.0.0/30</text>
+    <text class="lbl" x="138" y="152">802.1Q trunk</text>
+    <text class="zt" x="0" y="176">ROUTES · EACH SIDE ADVERTISES ITS OWN</text>
+    <line class="hot" x1="64" y1="202" x2="654" y2="202" marker-end="url(#ah-hot)"/>
+    <text class="lbl" x="360" y="196">on-prem advertises 10.100.0.0/24</text>
+    <line class="hot" x1="654" y1="230" x2="66" y2="230" marker-end="url(#ah-hot)"/>
+    <text class="lbl" x="360" y="224">AWS advertises the VPC, 10.0.0.0/24</text>
+    <text class="lbl s" x="0" y="256">traceroute: aws-edge, vpc-gateway, ec2. dx-location is L2, so it never shows up.</text>
+  </g>
+</svg>

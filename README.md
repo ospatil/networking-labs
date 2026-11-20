@@ -17,7 +17,7 @@
 ## Current state and next action
 
 - The labs haven't been started.
-- Diagrams are moving from Mermaid to hand-drawn SVGs in `diagrams/`, in the card style of the TIL repo's SA Pro study cards. Lab 5.7 is done. Redraw a phase's diagrams when starting it, beginning with 3.3, 5.3, 5.5, 5.8, 6.1, 6.4 and 6.5. Phases 1–2 and 4.1 can stay Mermaid.
+- Topology diagrams are hand-drawn SVGs in `diagrams/`, in the card style of the TIL repo's SA Pro study cards, for labs 3.3 and 4.2 onward. Labs 1.1–3.2 and 4.1 stay Mermaid because they're simple. When a lab changes, update its SVG by hand.
 - Next action: set up the environment below, then start Lab 1.1.
 
 ---

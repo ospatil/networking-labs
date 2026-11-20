@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 420" width="752" height="420" role="img" aria-label="Lab 5.6 ENIs in a VPC. Three subnets hang off vpc-router: public 10.0.1.0/24 with external-client 10.0.1.50 and nat-instance 10.0.1.10, which also has 10.0.2.10 in the app subnet; app 10.0.2.0/24 with app-server 10.0.2.20; and DB 10.0.3.0/24 with db-primary 10.0.3.10 holding floating IP 10.0.3.100, and db-standby 10.0.3.20. Scenarios: move the floating IP to db-standby with a gratuitous ARP; move a whole ENI, eni-db 10.0.3.200, with its MAC; block TCP 5432 with iptables as a security group; and drop forwarding on nat-instance to show source/destination check.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="420" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">THREE SUBNETS, ONE BRIDGE EACH ON THE VPC ROUTER</text>
+    <rect class="zone" x="0" y="20" width="250" height="124" rx="6"/>
+    <rect class="zone" x="262" y="20" width="190" height="124" rx="6"/>
+    <rect class="zone" x="464" y="20" width="256" height="124" rx="6"/>
+    <text class="lbl s" x="10" y="38">public 10.0.1.0/24</text>
+    <text class="lbl s" x="272" y="38">app 10.0.2.0/24</text>
+    <text class="lbl s" x="474" y="38">DB 10.0.3.0/24</text>
+    <rect class="box" x="10" y="52" width="112" height="64" rx="4"/>
+    <text x="66" y="80">external-client</text>
+    <text class="lbl" x="66" y="96">10.0.1.50</text>
+    <rect class="box" x="130" y="52" width="110" height="64" rx="4"/>
+    <text x="185" y="72">nat-instance</text>
+    <text class="lbl" x="185" y="88">10.0.1.10</text>
+    <text class="lbl" x="185" y="104">+ app 10.0.2.10</text>
+    <rect class="box" x="297" y="52" width="120" height="64" rx="4"/>
+    <text x="357" y="80">app-server</text>
+    <text class="lbl" x="357" y="96">10.0.2.20</text>
+    <rect class="fill-hot" x="474" y="52" width="116" height="64" rx="4"/>
+    <text x="532" y="72">db-primary</text>
+    <text class="lbl hot-t" x="532" y="88">10.0.3.10</text>
+    <text class="lbl hot-t" x="532" y="104">float .100</text>
+    <rect class="box" x="600" y="52" width="110" height="64" rx="4"/>
+    <text x="655" y="80">db-standby</text>
+    <text class="lbl" x="655" y="96">10.0.3.20</text>
+    <rect class="box" x="0" y="176" width="720" height="44" rx="4"/>
+    <text x="360" y="194">vpc-router</text>
+    <text class="lbl" x="360" y="210">gateways 10.0.1.254 · 10.0.2.254 · 10.0.3.254 · ip_forward on</text>
+    <line class="ln" x1="66" y1="116" x2="66" y2="176"/>
+    <line class="ln" x1="185" y1="116" x2="185" y2="176"/>
+    <line class="ln" x1="357" y1="116" x2="357" y2="176"/>
+    <line class="ln" x1="532" y1="116" x2="532" y2="176"/>
+    <line class="ln" x1="655" y1="116" x2="655" y2="176"/>
+    <path class="ln dash" d="M210,116 V152 H300 V176"/>
+    <text class="lbl" x="255" y="168">eth2</text>
+    <text class="zt" x="0" y="252">WHAT EACH SCENARIO SIMULATES</text>
+    <rect class="fill-hot" x="0" y="268" width="355" height="56" rx="4"/>
+    <text x="177.5" y="284">Floating IP failover</text>
+    <text class="lbl hot-t" x="177.5" y="300">10.0.3.100 moves to db-standby</text>
+    <text class="lbl hot-t" x="177.5" y="316">gratuitous ARP · app changes nothing</text>
+    <rect class="box" x="365" y="268" width="355" height="56" rx="4"/>
+    <text x="542.5" y="284">Whole-ENI move</text>
+    <text class="lbl" x="542.5" y="300">eni-db 10.0.3.200 moves with its MAC</text>
+    <text class="lbl" x="542.5" y="316">so no ARP update is needed</text>
+    <rect class="box" x="0" y="332" width="355" height="56" rx="4"/>
+    <text x="177.5" y="348">Security group</text>
+    <text class="lbl" x="177.5" y="364">iptables drops TCP 5432 from app-server</text>
+    <text class="lbl" x="177.5" y="380">real SGs are allow-only and stateful</text>
+    <rect class="box" x="365" y="332" width="355" height="56" rx="4"/>
+    <text x="542.5" y="348">Source/destination check</text>
+    <text class="lbl" x="542.5" y="364">FORWARD DROP on nat-instance = check on</text>
+    <text class="lbl" x="542.5" y="380">NAT and appliances need it off</text>
+  </g>
+</svg>

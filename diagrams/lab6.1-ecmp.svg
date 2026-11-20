@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 360" width="752" height="360" role="img" aria-label="Lab 6.1 ECMP. on-prem-router AS 65001 with 10.100.0.0/24 has two active paths: eth1.100 over 169.254.10.0/30 to aws-edge-1, and eth2.100 over 169.254.20.0/30 to aws-edge-2. Both reach vpc-gw and ec2 10.0.0.10. maximum-paths 2 on on-prem-router and maximum-paths ibgp 2 on vpc-gw install both. With hash policy 1, which includes ports, eight iperf3 streams spread over both paths. With policy 0, IPs only, every stream takes one path. If one path fails, all traffic moves to the other.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="360" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">BOTH PATHS ACTIVE · SAME PREFIX, SAME AS PATH LENGTH</text>
+    <rect class="fill-hot" x="0" y="60" width="150" height="64" rx="4"/>
+    <text x="75" y="80">on-prem-router</text>
+    <text class="lbl hot-t" x="75" y="96">AS 65001</text>
+    <text class="lbl hot-t" x="75" y="112">maximum-paths 2</text>
+    <rect class="box" x="250" y="20" width="150" height="48" rx="4"/>
+    <text x="325" y="40">aws-edge-1</text>
+    <text class="lbl" x="325" y="56">169.254.10.2</text>
+    <rect class="box" x="250" y="116" width="150" height="48" rx="4"/>
+    <text x="325" y="136">aws-edge-2</text>
+    <text class="lbl" x="325" y="152">169.254.20.2</text>
+    <rect class="fill-hot" x="470" y="60" width="130" height="64" rx="4"/>
+    <text x="535" y="80">vpc-gw</text>
+    <text class="lbl hot-t" x="535" y="96">10.0.0.254</text>
+    <text class="lbl hot-t" x="535" y="112">maximum-paths ibgp 2</text>
+    <rect class="box" x="630" y="68" width="90" height="48" rx="4"/>
+    <text x="675" y="88">ec2</text>
+    <text class="lbl" x="675" y="104">10.0.0.10</text>
+    <path class="hot" d="M150,80 H200 V44 H248" marker-end="url(#ah-hot)"/>
+    <path class="hot" d="M150,104 H200 V140 H248" marker-end="url(#ah-hot)"/>
+    <path class="hot" d="M400,44 H435 V80 H468" marker-end="url(#ah-hot)"/>
+    <path class="hot" d="M400,140 H435 V104 H468" marker-end="url(#ah-hot)"/>
+    <line class="hot" x1="600" y1="92" x2="628" y2="92" marker-end="url(#ah-hot)"/>
+    <text class="lbl" x="224" y="36">eth1.100</text>
+    <text class="lbl" x="224" y="156">eth2.100</text>
+    <text class="zt" x="0" y="196">HOW TRAFFIC SPLITS</text>
+    <rect class="box" x="0" y="212" width="300" height="32" rx="4"/>
+    <text x="150" y="232">hash policy 1 · IPs and ports</text>
+    <line class="hot" x1="300" y1="228" x2="338" y2="228" marker-end="url(#ah-hot)"/>
+    <rect class="fill-hot" x="340" y="212" width="380" height="32" rx="4"/>
+    <text x="530" y="232">8 streams spread over both paths</text>
+    <rect class="box" x="0" y="254" width="300" height="32" rx="4"/>
+    <text x="150" y="274">hash policy 0 · IPs only</text>
+    <line class="ln" x1="300" y1="270" x2="338" y2="270" marker-end="url(#ah)"/>
+    <rect class="box" x="340" y="254" width="380" height="32" rx="4"/>
+    <text x="530" y="274">every stream takes one path</text>
+    <rect class="box" x="0" y="296" width="300" height="32" rx="4"/>
+    <text x="150" y="316">one path fails</text>
+    <line class="ln" x1="300" y1="312" x2="338" y2="312" marker-end="url(#ah)"/>
+    <rect class="box" x="340" y="296" width="380" height="32" rx="4"/>
+    <text x="530" y="316">all traffic on the other</text>
+  </g>
+</svg>

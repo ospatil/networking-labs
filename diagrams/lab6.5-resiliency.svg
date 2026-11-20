@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 404" width="752" height="404" role="img" aria-label="Lab 6.5 resiliency. on-prem-router AS 65001 bonds eth1 and eth2 into a LACP LAG, bond0.100 on 169.254.100.0/30, to edge-loc1 at location 1, and has a single connection, eth3.200 on 169.254.200.0/30, to edge-loc2 at location 2. Both reach vgw and ec2 10.0.0.10, and location 1 is preferred. One failed LAG port keeps traffic at location 1. Requiring two links with min_links takes a degraded LAG out of service, so traffic moves to location 2. Losing the edge-loc1 device takes the whole LAG down, and only location 2 keeps you up.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="404" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">A LAG TO LOCATION 1, ONE LINK TO LOCATION 2</text>
+    <rect class="box" x="0" y="56" width="150" height="64" rx="4"/>
+    <text x="75" y="76">on-prem-router</text>
+    <text class="lbl" x="75" y="92">AS 65001</text>
+    <text class="lbl" x="75" y="108">bond0 = eth1 + eth2</text>
+    <rect class="zone" x="230" y="14" width="200" height="84" rx="6"/>
+    <text class="lbl s" x="240" y="30">location 1</text>
+    <rect class="fill-hot" x="250" y="40" width="160" height="48" rx="4"/>
+    <text x="330" y="60">edge-loc1</text>
+    <text class="lbl hot-t" x="330" y="76">bond0.100 · LACP</text>
+    <rect class="zone" x="230" y="108" width="200" height="76" rx="6"/>
+    <text class="lbl s" x="240" y="124">location 2</text>
+    <rect class="box" x="250" y="128" width="160" height="48" rx="4"/>
+    <text x="330" y="148">edge-loc2</text>
+    <text class="lbl" x="330" y="164">eth1.200</text>
+    <rect class="box" x="500" y="64" width="110" height="48" rx="4"/>
+    <text x="555" y="84">vgw</text>
+    <text class="lbl" x="555" y="100">10.0.0.254</text>
+    <rect class="box" x="640" y="64" width="80" height="48" rx="4"/>
+    <text x="680" y="84">ec2</text>
+    <text class="lbl" x="680" y="100">10.0.0.10</text>
+    <path class="hot" d="M150,70 H190 V58 H250"/>
+    <path class="hot" d="M150,82 H200 V70 H250"/>
+    <text class="lbl hot-t" x="190" y="48">eth1, eth2</text>
+    <path class="ln dash" d="M150,108 H190 V152 H250"/>
+    <text class="lbl" x="190" y="172">eth3</text>
+    <path class="hot" d="M410,64 H455 V80 H498" marker-end="url(#ah-hot)"/>
+    <path class="ln dash" d="M410,152 H455 V96 H498" marker-end="url(#ah)"/>
+    <line class="hot" x1="610" y1="88" x2="638" y2="88" marker-end="url(#ah-hot)"/>
+    <text class="zt" x="0" y="216">WHAT EACH FAILURE COSTS YOU</text>
+    <rect class="box" x="0" y="232" width="260" height="32" rx="4"/>
+    <text x="130" y="252">one LAG port fails</text>
+    <line class="hot" x1="260" y1="248" x2="298" y2="248" marker-end="url(#ah-hot)"/>
+    <rect class="fill-hot" x="300" y="232" width="420" height="32" rx="4"/>
+    <text x="510" y="252">stays at location 1 · less bandwidth</text>
+    <rect class="box" x="0" y="274" width="260" height="32" rx="4"/>
+    <text x="130" y="294">one port down, min_links 2</text>
+    <line class="ln" x1="260" y1="290" x2="298" y2="290" marker-end="url(#ah)"/>
+    <rect class="box" x="300" y="274" width="420" height="32" rx="4"/>
+    <text x="510" y="294">LAG counts as down · location 2</text>
+    <rect class="box" x="0" y="316" width="260" height="32" rx="4"/>
+    <text x="130" y="336">edge-loc1 device fails</text>
+    <line class="bad" x1="260" y1="332" x2="298" y2="332" marker-end="url(#ah-bad)"/>
+    <rect class="fill-bad" x="300" y="316" width="420" height="32" rx="4"/>
+    <text x="510" y="336">whole LAG gone · only location 2 is left</text>
+    <text class="lbl s" x="0" y="370">A LAG adds bandwidth. Only a second location survives losing the device.</text>
+  </g>
+</svg>

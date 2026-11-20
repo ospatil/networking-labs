@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 308" width="752" height="308" role="img" aria-label="Lab 5.10 dual-stack VIF. on-prem-router with 10.100.0.1 and 2001:db8:a::1 runs two BGP sessions with aws-edge over VLAN 100: IPv4 on 169.254.100.0/30 and IPv6 on 2001:db8:100::/125. aws-edge reaches vgw and ec2, which has 10.0.0.10 and 2001:db8:b::10. Removing only the IPv6 session breaks IPv6 while IPv4 carries on.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="308" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">ONE VIF, ONE BGP SESSION PER ADDRESS FAMILY</text>
+    <rect class="box" x="0" y="20" width="170" height="80" rx="4"/>
+    <text x="85" y="40">on-prem-router</text>
+    <text class="lbl" x="85" y="56">AS 65001</text>
+    <text class="lbl" x="85" y="72">10.100.0.1</text>
+    <text class="lbl" x="85" y="88">2001:db8:a::1</text>
+    <rect class="box" x="320" y="32" width="130" height="56" rx="4"/>
+    <text x="385" y="56">aws-edge</text>
+    <text class="lbl" x="385" y="72">AS 64512</text>
+    <rect class="box" x="490" y="32" width="90" height="56" rx="4"/>
+    <text x="535" y="64">vgw</text>
+    <rect class="box" x="610" y="20" width="110" height="80" rx="4"/>
+    <text x="665" y="48">ec2</text>
+    <text class="lbl" x="665" y="64">10.0.0.10</text>
+    <text class="lbl" x="665" y="80">2001:db8:b::10</text>
+    <line class="hot" x1="170" y1="46" x2="320" y2="46"/>
+    <text class="lbl hot-t" x="245" y="40">IPv4 · 169.254.100.0/30</text>
+    <line class="hot dash" x1="170" y1="74" x2="320" y2="74"/>
+    <text class="lbl hot-t" x="245" y="92">IPv6 · 2001:db8:100::/125</text>
+    <text class="lbl" x="245" y="116">both on VLAN 100</text>
+    <line class="ln" x1="450" y1="60" x2="488" y2="60" marker-end="url(#ah)"/>
+    <line class="ln" x1="580" y1="60" x2="608" y2="60" marker-end="url(#ah)"/>
+    <text class="zt" x="0" y="150">THE FAMILIES FAIL SEPARATELY</text>
+    <rect class="box" x="0" y="166" width="230" height="40" rx="4"/>
+    <text x="115" y="190">IPv4 session up</text>
+    <line class="hot" x1="230" y1="186" x2="268" y2="186" marker-end="url(#ah-hot)"/>
+    <rect class="fill-hot" x="270" y="166" width="250" height="40" rx="4"/>
+    <text x="395" y="190">IPv4 ping works</text>
+    <rect class="box" x="0" y="214" width="230" height="40" rx="4"/>
+    <text x="115" y="238">IPv6 session removed</text>
+    <line class="bad" x1="230" y1="234" x2="268" y2="234" marker-end="url(#ah-bad)"/>
+    <rect class="fill-bad" x="270" y="214" width="250" height="40" rx="4"/>
+    <text x="395" y="238">IPv6 fails, IPv4 carries on</text>
+    <text class="lbl s" x="0" y="274">Monitor both: a healthy IPv4 session says nothing about IPv6.</text>
+  </g>
+</svg>
