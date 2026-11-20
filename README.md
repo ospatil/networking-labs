@@ -14,18 +14,6 @@
 
 ---
 
-## Current state and next action
-
-- The labs haven't been started.
-- Every lab's topology diagram is a hand-drawn SVG in `diagrams/`, in the card style of the TIL repo's SA Pro study cards. When a lab changes, update its SVG by hand.
-- `guide.md` is gaining a concise explanation for each lab: the idea, concepts (each explained once, where it first appears), how it works, a bold lead stating what's counterintuitive, an AWS line, and optional detail in a collapsed section. Phase 1, the Phase 3 and Phase 4 intros (how routers forward packets and learn routes), Lab 5.8 and Phase 7 are done. The rest follows one phase per commit, written to the TIL repo's `AGENTS.md` writing rules, with AWS claims checked against AWS docs.
-- Lab 3.4 (routing across two routers), Lab 4.1's administrative distance exercise, and Phase 7 (7.1 NAT instance, 7.2 multicast, 7.3 MetalLB modes) pass `tests/verify-labs.sh` in the `clab` VM, as of 2026-11-20. Lab 7.2 passed three runs in a row, and all of Phase 4 passed again after `phase4/daemons` gained `staticd=yes`.
-- The `clab` VM was deleted on 2026-11-20. Recreate it with `./setup-multipass.sh` before the next lab or test run. Containerlab installs at its latest version, so it may differ from the 0.82.0 used in that run.
-- If `multipass exec` fails with "No route to host" while the VM answers ping, quit and reopen the terminal app: macOS applies its Local Network permission when an app launches.
-- Next action: continue the guide explanations with Phase 2, then start Lab 1.1 when the labs come off hold.
-
----
-
 ## Prerequisites
 
 All labs run inside an **Ubuntu 26.04 LTS** environment with:
@@ -151,6 +139,7 @@ The setup script builds two local images that every lab uses:
 ```sh
 networking-labs/
 ├── setup-multipass.sh          ← Run this on your Mac first
+├── NEXT.md                     ← Progress and next action, for the learning hub
 ├── setup-ubuntu.sh             ← Run this on EC2 / Proxmox / any Ubuntu (builds lab images)
 ├── README.md                   ← This file
 ├── learning-plan.md            ← Lab objectives and AWS mappings
@@ -1325,6 +1314,10 @@ sudo docker logs clab-<topo>-<node>
 
 - Default BGP hold timer is 90 seconds. If traffic stops silently while the link stays up, convergence can take up to 90s.
 - BFD detects this in about a second: enable `bfdd=yes` in the `daemons` file and add `neighbor <IP> bfd` on both routers. Lab 5.5 does this.
+
+### `multipass exec` fails with "No route to host"
+
+If the VM answers `ping` but `multipass exec`, `shell` or `transfer` fail with `ssh connection failed: 'Failed to connect: No route to host'`, macOS is blocking your terminal app's access to the local network. Check that the app is allowed in System Settings > Privacy & Security > Local Network, then quit and reopen the app. macOS applies the permission when an app launches.
 
 ### Multipass VM ran out of disk
 
