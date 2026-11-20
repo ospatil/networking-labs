@@ -39,6 +39,11 @@ Phase 1 shows how a host finds the MAC address for an IP address, and how a swit
   - Each link is a veth (virtual Ethernet) pair: two interfaces joined so that a frame sent into one comes out of the other.
   - `containerlab deploy` builds the lab from the file, and `containerlab destroy` removes it.
 - **Linux bridge:** the Linux kernel's software switch. Interfaces attached to a bridge exchange frames as if they were plugged into the same physical switch. Containerlab doesn't create bridges, so you create `bridge1` on the Ubuntu virtual machine (VM) before deploying.
+- **Subnet and prefix length:** an address written as 192.168.1.1/24 has two parts.
+  - The /24 is the prefix length. The first 24 bits, 192.168.1, name the network. The remaining 8 bits, .1, name the host.
+  - Hosts whose addresses share the network part are in the same subnet. They reach each other directly at Layer 2.
+  - Traffic for any other subnet has to go through a router, which Phase 3 covers.
+  - This way of writing a network, an address plus a prefix length, is called CIDR (Classless Inter-Domain Routing) notation.
 - **MAC address:** a 48-bit address that identifies one network interface, written like `aa:c1:ab:12:34:56`. Every Ethernet frame carries a source MAC address and a destination MAC address.
 - **ARP (Address Resolution Protocol):** how a host finds the MAC address for an IP address on its own segment.
   - The host sends a request to every interface on the segment: "who has 192.168.1.2?"
