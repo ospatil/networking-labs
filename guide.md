@@ -547,6 +547,9 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
 - **(S,G) and (\*,G) state:** a router's forwarding entry for one source S sending to group G, or for any source sending to G. Each entry has one incoming interface and a list of outgoing interfaces.
 - **RPF (reverse path forwarding) check:** a router accepts a group's packets only on the interface it would use to reach the source. The check stops loops, and it's why `r2` needs unicast routes back to 10.1.0.0/24 and to the RP.
 - **IGMP snooping:** a switch reads the IGMP reports passing through it, and records which ports have members of which group. The record is the MDB (multicast database). The switch then sends group traffic only to member ports, and to the port towards the router.
+  - The switch finds the router's port from the IGMP queries arriving on it.
+  - Until the switch has heard a query, it floods multicast to every port. A segment with snooping switches needs a querier: a multicast router, or a switch configured to send queries.
+  - After the first query, the switch keeps flooding for the query's maximum response time, which gives members time to report. In this lab, `sw` floods for about 10 seconds after hearing `r2`'s first query.
 - **Explained in earlier labs:** [broadcast and flooding](#lab-12-l2-connectivity).
 
 **How it works:** `rcv1` joins 239.1.1.1, then `sender` starts sending.

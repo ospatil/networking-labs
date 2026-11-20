@@ -912,6 +912,8 @@ lab_7_2() {
   shows "r1 has (S,G) state" r1 'show ip mroute' '10\.1\.0\.10 +239\.1\.1\.1'
   shows "r2 has (S,G) state" r2 'show ip mroute' '10\.1\.0\.10 +239\.1\.1\.1'
   expect_ok "sw has an MDB entry for the group" sw sh -c "bridge mdb show | grep -q 239.1.1.1"
+  expect_ok "sw has heard r2's IGMP queries" sw sh -c "for i in \$(seq 1 30); do ip -d link show br0 | grep -q 'querier_ipv4_addr 10.2.0.1' && exit 0; sleep 1; done; exit 1"
+  sleep 12   # sw keeps flooding for one query response time after it first hears the querier
   expect_fail "with snooping on, bystander gets nothing" bystander sh -c "timeout 4 tcpdump -c1 -n -i eth1 udp port 5000 2>/dev/null | grep -q UDP"
   on sw ip link set br0 type bridge mcast_snooping 0
   expect_ok "with snooping off, bystander gets the stream" bystander sh -c "timeout 4 tcpdump -c1 -n -i eth1 udp port 5000 2>/dev/null | grep -q UDP"

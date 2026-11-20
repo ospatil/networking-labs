@@ -136,7 +136,11 @@ topology:
 #      docker exec -it clab-lab7-2-multicast-r2 vtysh -c "show ip mroute"
 #
 # EXPERIMENT A: IGMP snooping
-# 6. sw knows which port has a member, and sends the stream only there:
+# 6. sw knows which port has a member, and sends the stream only there. It also needs to have
+#    heard a query from r2: until then, it floods multicast to every port. r2 queries every
+#    15 seconds, and "router ports" in the output below shows the port r2 is behind.
+#    After the first query, sw keeps flooding for about 10 more seconds, the time members
+#    have to answer, so wait about half a minute after deploying before you check:
 #      docker exec clab-lab7-2-multicast-sw bridge mdb show
 #      docker exec clab-lab7-2-multicast-bystander timeout 5 tcpdump -n -i eth1 udp port 5000
 #    bystander sees nothing.

@@ -19,9 +19,9 @@
 - The labs haven't been started.
 - Every lab's topology diagram is a hand-drawn SVG in `diagrams/`, in the card style of the TIL repo's SA Pro study cards. When a lab changes, update its SVG by hand.
 - `guide.md` is gaining a concise explanation for each lab: the idea, concepts (each explained once, where it first appears), how it works, a bold lead stating what's counterintuitive, an AWS line, and optional detail in a collapsed section. Phase 1, the Phase 3 and Phase 4 intros (how routers forward packets and learn routes), Lab 5.8 and Phase 7 are done. The rest follows one phase per commit, written to the TIL repo's `AGENTS.md` writing rules, with AWS claims checked against AWS docs.
-- Lab 3.4 (routing across two routers) and a new Lab 4.1 exercise on administrative distance are also committed but untested. `phase4/daemons` now sets `staticd=yes` for that exercise.
-- Phase 7 (labs 7.1 NAT instance, 7.2 multicast, 7.3 MetalLB modes) is committed with docs, diagrams and `tests/verify-labs.sh` checks, but has never been deployed. On 2026-11-20, Multipass couldn't reach the `clab` VM ("ssh connection failed: No route to host"), although the VM answered ping and SSH from the user session. Restarting `multipassd` didn't help, and a Mac reboot is pending. The FRR `router pim` syntax in `phase7/mcast-configs/` is the least certain part.
-- Next action: after the reboot, confirm `multipass exec clab -- true` works, copy the repo into the VM as `~/networking-labs-dev`, run `tests/verify-labs.sh '^(3\.4|4\.1|7\.)'`, and fix what fails. Then continue the guide explanations with Phase 2, and start Lab 1.1 when the labs come off hold.
+- Lab 3.4 (routing across two routers), Lab 4.1's administrative distance exercise, and Phase 7 (7.1 NAT instance, 7.2 multicast, 7.3 MetalLB modes) pass `tests/verify-labs.sh` in the `clab` VM, as of 2026-11-20. Lab 7.2 passed three runs in a row, and all of Phase 4 passed again after `phase4/daemons` gained `staticd=yes`.
+- If `multipass exec` fails with "No route to host" while the VM answers ping, quit and reopen the terminal app: macOS applies its Local Network permission when an app launches.
+- Next action: continue the guide explanations with Phase 2, then start Lab 1.1 when the labs come off hold.
 
 ---
 
