@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | 📋 **[learning-plan.md](learning-plan.md)** | Lab objectives, key concepts, and AWS mappings for each lab |
-| 🗺 **topologies.md** | ← You are here — Mermaid topology diagrams for every lab |
+| 🗺 **topologies.md** | ← You are here — Topology diagrams for every lab |
 | 📖 **[README.md](README.md)** | VM setup and step-by-step lab commands |
 
 ---
@@ -412,25 +412,9 @@ graph TD
 ### Lab 5.7 — Direct Connect Gateway
 > 📋 [Learning objectives](learning-plan.md#lab-57-direct-connect-gateway) · 📖 [Commands](README.md#lab-57--direct-connect-gateway)
 
-One private VIF reaches VPCs in two Regions. `dxgw` only reflects routes (dotted lines), and traffic never passes through it.
+One private VIF reaches VPCs in two Regions. `dxgw` sits on the backbone segment and reflects routes, but traffic never passes through it.
 
-```mermaid
-graph LR
-    opr["on-prem-router\nAS 65001\n10.100.0.0/24"]
-    dxr["dx-router\n10.200.0.1"]
-    dxgw(["dxgw\nroute reflector\n10.200.0.2"])
-    ve["vgw-east\n10.200.0.11"]
-    vw["vgw-west\n10.200.0.12"]
-    ee["ec2-east\n10.0.1.10"]
-    ew["ec2-west\n10.0.2.10"]
-
-    opr -->|"VLAN 100: Private VIF"| dxr
-    dxr --> ve --> ee
-    dxr --> vw --> ew
-    dxr -.->|"iBGP"| dxgw
-    ve -.->|"iBGP"| dxgw
-    vw -.->|"iBGP"| dxgw
-```
+![Lab 5.7: the data path skips dxgw, dxgw reflects routes with allowed-prefix filters, and a 10.0.0.0/8 supernet from on-prem makes the VPCs hairpin through dx-router](diagrams/lab5.7-dx-gateway.svg)
 
 ### Lab 5.8 — Site-to-Site VPN as a Backup
 > 📋 [Learning objectives](learning-plan.md#lab-58-site-to-site-vpn-as-a-backup) · 📖 [Commands](README.md#lab-58--site-to-site-vpn-as-a-backup)

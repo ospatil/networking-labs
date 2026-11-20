@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | 📋 **learning-plan.md** | ← You are here — lab objectives and key concepts |
-| 🗺 **[topologies.md](topologies.md)** | Mermaid topology diagrams for every lab |
+| 🗺 **[topologies.md](topologies.md)** | Topology diagrams for every lab |
 | 📖 **[README.md](README.md)** | VM setup and step-by-step lab commands |
 
 ---

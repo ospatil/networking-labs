@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | 📋 **[learning-plan.md](learning-plan.md)** | Lab objectives, key concepts, and AWS mappings for each lab |
-| 🗺 **[topologies.md](topologies.md)** | Mermaid topology diagrams for every lab |
+| 🗺 **[topologies.md](topologies.md)** | Topology diagrams for every lab |
 | 📖 **README.md** | ← You are here — environment setup and step-by-step lab commands |
 
 ---
@@ -17,6 +17,7 @@
 ## Current state and next action
 
 - The labs haven't been started.
+- Diagrams are moving from Mermaid to hand-drawn SVGs in `diagrams/`, in the card style of the TIL repo's SA Pro study cards. Lab 5.7 is done. Redraw a phase's diagrams when starting it, beginning with 3.3, 5.3, 5.5, 5.8, 6.1, 6.4 and 6.5. Phases 1–2 and 4.1 can stay Mermaid.
 - Next action: set up the environment below, then start Lab 1.1.
 
 ---
@@ -147,8 +148,13 @@ The setup script builds two local images that every lab uses:
 networking-labs/
 ├── setup-multipass.sh          ← Run this on your Mac first
 ├── setup-ubuntu.sh             ← Run this on EC2 / Proxmox / any Ubuntu (builds lab images)
-├── CHEATSHEET.md               ← Quick command reference
 ├── README.md                   ← This file
+├── learning-plan.md            ← Lab objectives and AWS mappings
+├── topologies.md               ← Topology diagrams for every lab
+├── CHEATSHEET.md               ← Quick command reference
+├── AGENTS.md                   ← Assistant instructions (CLAUDE.md imports it)
+│
+├── diagrams/                   ← SVG topology diagrams used by topologies.md
 │
 ├── phase1/                     ← L2 Basics
 │   ├── lab1.1-first-topology.clab.yml
