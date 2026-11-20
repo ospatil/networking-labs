@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 300" width="752" height="300" role="img" aria-label="Collision and broadcast domains for three devices. A hub repeats every bit out of every port, so its four hosts share one collision domain and one broadcast domain. A switch gives each port its own collision domain, four here, but floods broadcasts to all ports, so its hosts are still one broadcast domain. A router doesn&#x27;t forward broadcasts, so each of its two switches, with two hosts each, is a separate broadcast domain.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .bdom { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+    .cdom { fill: none; stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="300" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">HUB · LAYER 1</text>
+    <rect class="bdom" x="0" y="26" width="228" height="160" rx="6"/>
+    <rect class="cdom" x="6" y="32" width="216" height="148" rx="6"/>
+    <rect class="box" x="8" y="44" width="212" height="36" rx="4"/>
+    <text x="114" y="66">hub</text>
+    <line class="ln" x1="33" y1="80" x2="33" y2="140"/>
+    <rect class="box" x="10" y="140" width="46" height="28" rx="4"/>
+    <text x="33" y="158">host</text>
+    <line class="ln" x1="87" y1="80" x2="87" y2="140"/>
+    <rect class="box" x="64" y="140" width="46" height="28" rx="4"/>
+    <text x="87" y="158">host</text>
+    <line class="ln" x1="141" y1="80" x2="141" y2="140"/>
+    <rect class="box" x="118" y="140" width="46" height="28" rx="4"/>
+    <text x="141" y="158">host</text>
+    <line class="ln" x1="195" y1="80" x2="195" y2="140"/>
+    <rect class="box" x="172" y="140" width="46" height="28" rx="4"/>
+    <text x="195" y="158">host</text>
+    <text class="lbl bad-t" x="114" y="210">1 collision domain</text>
+    <text class="lbl hot-t" x="114" y="226">1 broadcast domain</text>
+    <text class="zt" x="246" y="4">SWITCH · LAYER 2</text>
+    <rect class="bdom" x="246" y="26" width="228" height="160" rx="6"/>
+    <rect class="cdom" x="252" y="86" width="54" height="88" rx="6"/>
+    <rect class="cdom" x="306" y="86" width="54" height="88" rx="6"/>
+    <rect class="cdom" x="360" y="86" width="54" height="88" rx="6"/>
+    <rect class="cdom" x="414" y="86" width="54" height="88" rx="6"/>
+    <rect class="box" x="254" y="44" width="212" height="36" rx="4"/>
+    <text x="360" y="66">switch</text>
+    <line class="ln" x1="279" y1="80" x2="279" y2="140"/>
+    <rect class="box" x="256" y="140" width="46" height="28" rx="4"/>
+    <text x="279" y="158">host</text>
+    <line class="ln" x1="333" y1="80" x2="333" y2="140"/>
+    <rect class="box" x="310" y="140" width="46" height="28" rx="4"/>
+    <text x="333" y="158">host</text>
+    <line class="ln" x1="387" y1="80" x2="387" y2="140"/>
+    <rect class="box" x="364" y="140" width="46" height="28" rx="4"/>
+    <text x="387" y="158">host</text>
+    <line class="ln" x1="441" y1="80" x2="441" y2="140"/>
+    <rect class="box" x="418" y="140" width="46" height="28" rx="4"/>
+    <text x="441" y="158">host</text>
+    <text class="lbl bad-t" x="360" y="210">4 collision domains, one per port</text>
+    <text class="lbl hot-t" x="360" y="226">1 broadcast domain</text>
+    <text class="zt" x="492" y="4">ROUTER · LAYER 3</text>
+    <rect class="bdom" x="492" y="86" width="110" height="100" rx="6"/>
+    <rect class="bdom" x="610" y="86" width="110" height="100" rx="6"/>
+    <rect class="fill-hot" x="556" y="34" width="100" height="36" rx="4"/>
+    <text x="606" y="56">router</text>
+    <line class="ln" x1="582" y1="70" x2="547" y2="96"/>
+    <line class="ln" x1="630" y1="70" x2="665" y2="96"/>
+    <rect class="box" x="500" y="96" width="94" height="28" rx="4"/>
+    <text x="547" y="114">switch</text>
+    <line class="ln" x1="547" y1="124" x2="522" y2="148"/>
+    <rect class="box" x="500" y="148" width="44" height="28" rx="4"/>
+    <text x="522" y="166">host</text>
+    <line class="ln" x1="547" y1="124" x2="572" y2="148"/>
+    <rect class="box" x="550" y="148" width="44" height="28" rx="4"/>
+    <text x="572" y="166">host</text>
+    <rect class="box" x="618" y="96" width="94" height="28" rx="4"/>
+    <text x="665" y="114">switch</text>
+    <line class="ln" x1="665" y1="124" x2="640" y2="148"/>
+    <rect class="box" x="618" y="148" width="44" height="28" rx="4"/>
+    <text x="640" y="166">host</text>
+    <line class="ln" x1="665" y1="124" x2="690" y2="148"/>
+    <rect class="box" x="668" y="148" width="44" height="28" rx="4"/>
+    <text x="690" y="166">host</text>
+    <text class="lbl hot-t" x="606" y="210">2 broadcast domains</text>
+    <text class="lbl" x="606" y="226">broadcasts stop at the router</text>
+    <rect class="cdom" x="0" y="250" width="22" height="14" rx="2"/>
+    <text class="lbl s" x="30" y="261">collision domain: hosts whose frames can collide</text>
+    <rect class="bdom" x="370" y="250" width="22" height="14" rx="2"/>
+    <text class="lbl s" x="400" y="261">broadcast domain: hosts one broadcast reaches</text>
+  </g>
+</svg>

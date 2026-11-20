@@ -12,7 +12,18 @@
 
 ## Phase 1: L2 Basics
 
-When `host1` sends a ping to `host2`, the packet carries two kinds of address. The IP (Internet Protocol) address says which host the packet is for. The MAC (media access control) address says which network interface on the local segment should pick up the frame. Layer 2 (L2) is the part of networking that moves frames between interfaces on one segment by MAC address. Layer 3 (L3) moves packets between segments by IP address, and starts in Phase 3. Phase 1 shows how a host finds the MAC address for an IP address, and how a switch delivers frames by MAC address.
+When `host1` sends a ping to `host2`, the packet carries two kinds of address:
+
+- **IP (Internet Protocol) address:** which host the packet is for.
+- **MAC (media access control) address:** which network interface on the local segment should pick up the frame.
+
+Networking splits the work of delivering a packet into layers. These labs use the bottom three:
+
+- **Layer 1 (L1), physical:** moves bits over a cable. A hub works at this layer: it repeats every bit out of every port.
+- **Layer 2 (L2), data link:** moves frames between interfaces on one segment, by MAC address. A switch works at this layer.
+- **Layer 3 (L3), network:** moves packets between segments, by IP address. A router works at this layer. Routing starts in Phase 3.
+
+Phase 1 shows how a host finds the MAC address for an IP address, and how a switch delivers frames by MAC address.
 
 ### Lab 1.1: First Topology
 > 📋 [Learning objectives](learning-plan.md#lab-11-environment-setup) · 📖 [Commands](README.md#lab-11--first-topology)
@@ -23,14 +34,29 @@ When `host1` sends a ping to `host2`, the packet carries two kinds of address. T
 
 **Concepts**
 
-- **Containerlab topology:** a YAML file that lists nodes and links. Each node runs as a container. Each link is a veth (virtual Ethernet) pair: two interfaces joined so that a frame sent into one comes out of the other. `containerlab deploy` builds the lab from the file, and `containerlab destroy` removes it.
+- **Containerlab topology:** a YAML file that lists nodes and links.
+  - Each node runs as a container.
+  - Each link is a veth (virtual Ethernet) pair: two interfaces joined so that a frame sent into one comes out of the other.
+  - `containerlab deploy` builds the lab from the file, and `containerlab destroy` removes it.
 - **Linux bridge:** the Linux kernel's software switch. Interfaces attached to a bridge exchange frames as if they were plugged into the same physical switch. Containerlab doesn't create bridges, so you create `bridge1` on the Ubuntu virtual machine (VM) before deploying.
 - **MAC address:** a 48-bit address that identifies one network interface, written like `aa:c1:ab:12:34:56`. Every Ethernet frame carries a source MAC address and a destination MAC address.
-- **ARP (Address Resolution Protocol):** how a host finds the MAC address for an IP address on its own segment. The host sends a request to every interface on the segment: "who has 192.168.1.2?" The interface that owns 192.168.1.2 replies with its MAC address. The asking host keeps the answer in its ARP cache, which `arp -n` shows.
+- **ARP (Address Resolution Protocol):** how a host finds the MAC address for an IP address on its own segment.
+  - The host sends a request to every interface on the segment: "who has 192.168.1.2?"
+  - The interface that owns 192.168.1.2 replies with its MAC address.
+  - The asking host keeps the answer in its ARP cache, which `arp -n` shows.
 
-**How it works:** `host1` pings 192.168.1.2. That address is in `host1`'s own subnet, 192.168.1.0/24, so `host1` can deliver the packet directly without a router. To build the frame, `host1` needs `host2`'s MAC address. `host1` has no ARP cache entry for 192.168.1.2 yet, so it sends an ARP request to the broadcast address `ff:ff:ff:ff:ff:ff`. `bridge1` delivers the request to `host2`. `host2` replies straight to `host1`'s MAC address. `host1` caches the answer and sends the ICMP (Internet Control Message Protocol) echo request in a frame addressed to `host2`'s MAC address.
+**How it works:** `host1` pings 192.168.1.2.
 
-**Only the first ping needs ARP.** A second ping uses the cached entry, so the capture shows ICMP and no ARP. Linux checks a cache entry again after a while, so ARP traffic comes back occasionally on a long-running ping.
+1. 192.168.1.2 is in `host1`'s own subnet, 192.168.1.0/24, so `host1` delivers the packet directly, without a router.
+2. To build the frame, `host1` needs `host2`'s MAC address. `host1` has no ARP cache entry for 192.168.1.2 yet.
+3. `host1` sends an ARP request to the broadcast address, `ff:ff:ff:ff:ff:ff`. `bridge1` delivers the request to `host2`.
+4. `host2` replies straight to `host1`'s MAC address.
+5. `host1` caches the answer, and sends the ICMP (Internet Control Message Protocol) echo request in a frame addressed to `host2`'s MAC address.
+
+**Only the first ping needs ARP.**
+
+- A second ping uses the cached entry, so a capture shows ICMP and no ARP.
+- Linux checks a cache entry again after a while, so a long-running ping still shows an occasional ARP exchange.
 
 **In AWS:** an EC2 instance sends ARP requests like any Linux host. The VPC network answers each request itself, so the request never reaches the other instances in the subnet.
 
@@ -44,20 +70,47 @@ When `host1` sends a ping to `host2`, the packet carries two kinds of address. T
 **Concepts**
 
 - **MAC learning:** when a frame arrives on a port, the switch records the frame's source MAC address against that port. The table of these entries is the FDB (forwarding database). `bridge fdb show br sw1` prints it.
-- **Unicast and broadcast frames:** a unicast frame has one destination MAC address. A broadcast frame is addressed to `ff:ff:ff:ff:ff:ff`, which means every interface on the segment.
+- **Unicast and broadcast frames:**
+  - A unicast frame has one destination MAC address.
+  - A broadcast frame is addressed to `ff:ff:ff:ff:ff:ff`, which means every interface on the segment.
 - **Flooding:** sending a frame out of every port except the one it arrived on. A switch floods every broadcast. It also floods a unicast frame whose destination MAC address isn't in its FDB yet.
-- **Broadcast domain:** the set of interfaces that a broadcast frame reaches. Here all three hosts form one broadcast domain. A router ends a broadcast domain, and so does a VLAN, which Phase 2 covers.
+- **Collision domain:** the set of interfaces whose frames can collide.
+  - On a shared, half-duplex segment, only one interface can transmit at a time. If two transmit at once, both frames are damaged and have to be sent again.
+  - A hub repeats every bit out of every port, so all of its hosts share one collision domain.
+  - A switch receives each frame whole and sends it on, so each switch port is its own collision domain.
+  - On a full-duplex link, each direction has its own path, so frames can't collide at all. Every link in these labs is a full-duplex veth pair.
+- **Broadcast domain:** the set of interfaces that one broadcast frame reaches.
+  - A switch floods broadcasts out of every port, so all of its hosts are one broadcast domain. In this lab, all three hosts are one broadcast domain.
+  - A router doesn't forward broadcasts, so each router interface starts a new broadcast domain.
+  - A VLAN also splits a switch into separate broadcast domains. Phase 2 covers VLANs.
 
-**How it works:** `host1` pings `host3` at 10.0.0.3. `host1` sends an ARP request as a broadcast. The request enters `sw1` on `eth1`, so `sw1` learns that `host1`'s MAC address is behind `eth1`. The request is a broadcast, so `sw1` floods it out of `eth2` and `eth3`. `host2` receives it, sees that it doesn't own 10.0.0.3, and drops it. `host3` replies with a unicast frame to `host1`'s MAC address. `sw1` already has `host1` in its FDB, so the reply leaves on `eth1` only, and `host2` never sees it.
+![Collision and broadcast domains: a hub makes one of each, a switch makes a collision domain per port but one broadcast domain, and a router splits broadcast domains](diagrams/phase1-domains.svg)
 
-**Every host processes every broadcast.** `host2` had to receive and inspect an ARP request that had nothing to do with it. With three hosts that costs nothing. With hundreds of hosts on one segment, broadcast traffic reaches every one of them, which is one reason networks are split into smaller broadcast domains with VLANs and routers.
+**How it works:** `host1` pings `host3` at 10.0.0.3.
 
-**In AWS:** a VPC doesn't support broadcast. The VPC network answers ARP requests itself, so a subnet doesn't behave as a broadcast domain, and no instance sees another instance's ARP traffic.
+1. `host1` sends an ARP request as a broadcast.
+2. The request enters `sw1` on `eth1`, so `sw1` learns that `host1`'s MAC address is behind `eth1`.
+3. The request is a broadcast, so `sw1` floods it out of `eth2` and `eth3`.
+4. `host2` receives the request, sees that it doesn't own 10.0.0.3, and drops it.
+5. `host3` replies with a unicast frame to `host1`'s MAC address.
+6. `sw1` already has `host1` in its FDB, so the reply leaves on `eth1` only. `host2` never sees the reply.
+
+**Every host processes every broadcast.**
+
+- `host2` had to receive and inspect an ARP request meant for `host3`.
+- With three hosts, the cost is nothing. With hundreds of hosts on one segment, every broadcast reaches every one of them.
+- Splitting a network into smaller broadcast domains, with VLANs and routers, limits how far each broadcast travels.
+
+**In AWS:**
+
+- A VPC doesn't support broadcast.
+- The VPC network answers ARP requests itself, so no instance sees another instance's ARP traffic.
+- So a subnet doesn't behave as a broadcast domain or a collision domain.
 
 <details>
 <summary>Go deeper</summary>
 
-- **FDB entries expire.** If a MAC address sends nothing for a while, the bridge removes the entry. The next frame for that address is flooded again until the bridge relearns where the address lives.
+- **FDB entries expire.** If a MAC address sends nothing for a while, the bridge removes its entry. The next frame for that address is flooded again, until the bridge relearns where the address lives.
 - **Learning uses the source address, forwarding uses the destination address.** `sw1` learned `host1`'s port from the ARP request's source MAC address. `sw1` used that entry later to forward the reply, whose destination MAC address was `host1`'s.
 
 </details>
@@ -211,11 +264,25 @@ One private VIF reaches VPCs in two Regions. `dxgw` sits on the backbone segment
 - **VPC route priority:** a VPC's gateway can learn the same destination from Direct Connect and from a VPN. AWS ranks those routes with fixed rules, not with BGP's normal best-path order.
 - **Explained in earlier labs:** [local preference](#lab-42-bgp-attributes--path-selection) and [BFD](#lab-55-advanced-dx-redundant-connections).
 
-**How it works:** `on-prem-router` announces 10.100.0.0/24 twice. One copy goes over the VIF to `aws-edge`. The other goes through `gre1`, a tunnel across `internet` that ends on `vgw`. Now `vgw` holds two routes to the same prefix and has to pick one. `on-prem-router` makes the same choice for traffic heading to AWS, and its local preference of 200 on Direct Connect routes keeps that traffic on Direct Connect. BFD watches the Direct Connect session. When Direct Connect fails silently, BFD notices in about a second and both sides move to the tunnel.
+**How it works:**
 
-**Prepending doesn't move AWS onto the VPN.** You can prepend 65001 four times on Direct Connect, and `vgw` still sends everything over Direct Connect. AWS checks prefix length first. For the same prefix, it then prefers a Direct Connect route over any VPN route, and the AS path is never compared. Prefix length comes before route type, though. So if you announce 10.100.0.128/25 over the VPN only, AWS sends traffic for that half of the range through the tunnel. In the lab, a local preference of 50 on `vgw`'s VPN routes stands in for AWS's rule.
+1. `on-prem-router` announces 10.100.0.0/24 twice. One copy goes over the VIF to `aws-edge`. The other goes through `gre1`, a tunnel across `internet` that ends on `vgw`.
+2. `vgw` now holds two routes to the same prefix, and has to pick one.
+3. `on-prem-router` makes the same choice for traffic heading to AWS. Its local preference of 200 on Direct Connect routes keeps that traffic on Direct Connect.
+4. BFD watches the Direct Connect session. When Direct Connect fails silently, BFD notices in about a second, and both sides move to the tunnel.
 
-**In AWS:** to send some traffic over a VPN while Direct Connect is up, advertise more specific prefixes on the VPN. AS path prepending only decides between routes of the same type, such as two VPN connections. A real VPN connection has two IPsec tunnels, where this lab has one GRE tunnel.
+**Prepending doesn't move AWS onto the VPN.** You can prepend 65001 four times on Direct Connect, and `vgw` still sends everything over Direct Connect. AWS ranks routes in this order:
+
+1. The longest prefix wins.
+2. For the same prefix, a Direct Connect route beats any VPN route. The AS path is never compared between the two.
+
+So if you announce 10.100.0.128/25 over the VPN only, AWS sends traffic for that half of the range through the tunnel. In the lab, a local preference of 50 on `vgw`'s VPN routes stands in for AWS's rule.
+
+**In AWS:**
+
+- To send some traffic over a VPN while Direct Connect is up, advertise more specific prefixes on the VPN.
+- AS path prepending only decides between routes of the same type, such as two VPN connections.
+- A real VPN connection has two IPsec tunnels, where this lab has one GRE tunnel.
 
 <details>
 <summary>Go deeper</summary>
