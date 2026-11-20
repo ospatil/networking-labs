@@ -320,6 +320,45 @@
 
 ---
 
+## Phase 7: More Routing Patterns
+
+### Lab 7.1: An Instance in Two Subnets that Routes and NATs
+> 🗺 [Guide](guide.md#lab-71-an-instance-in-two-subnets-that-routes-and-nats) · 📖 [Commands](README.md#lab-71-an-instance-in-two-subnets-that-routes-and-nats)
+**Goal:** Route a private subnet's internet traffic through an instance with a network interface in each subnet
+- Point a subnet's route table at an instance's network interface
+- Turn off the source/destination check on the interface that receives forwarded traffic
+- Translate private addresses with NAT, and see why replies need it
+- Fix replies that leave through the wrong interface with a policy route
+
+**Key concepts:** Route table targets, source/destination check, IP forwarding, NAT, policy-based routing
+
+**AWS mapping:** NAT instances and network appliances. A NAT gateway does the same job as a managed service.
+
+### Lab 7.2: IP Multicast
+> 🗺 [Guide](guide.md#lab-72-ip-multicast) · 📖 [Commands](README.md#lab-72-ip-multicast)
+**Goal:** Deliver one stream to many receivers while the sender sends each packet once
+- Join a group with IGMP
+- Build a delivery tree with PIM sparse mode and a rendezvous point
+- Stop a switch flooding multicast with IGMP snooping
+- Prune the tree when the last receiver leaves
+
+**Key concepts:** Multicast groups, IGMP, PIM-SM, rendezvous point, (S,G) state, IGMP snooping
+
+**AWS mapping:** A VPC doesn't route multicast on its own. A transit gateway multicast domain does, with limits.
+
+### Lab 7.3: MetalLB's L2 and BGP Modes
+> 🗺 [Guide](guide.md#lab-73-metallbs-l2-and-bgp-modes) · 📖 [Commands](README.md#lab-73-metallbs-l2-and-bgp-modes)
+**Goal:** See how MetalLB makes a Kubernetes LoadBalancer IP reachable on a network with no cloud load balancer
+- L2 mode: one node answers ARP for the IP, and another takes over with a gratuitous ARP
+- BGP mode: every node announces the IP as a /32, and the router spreads connections with ECMP
+- Withdraw one node's announcement and watch the router stop sending it connections
+
+**Key concepts:** ARP ownership, gratuitous ARP, /32 announcements, ECMP, failover compared with load balancing
+
+**Note:** The lab simulates MetalLB's speaker with Linux and FRR. It doesn't run Kubernetes.
+
+---
+
 ## Next Step: Anycast at Internet Scale
 
 - **Article:** [Learn BGP and Anycast with a Lab You Can Break](https://www.antonu.org/posts/lab-network-bgp/) by Anton Ustyuzhanin

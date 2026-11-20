@@ -1,0 +1,182 @@
+# Lab 7.1: An Instance in Two Subnets that Routes and NATs
+#
+# nat-instance has one network interface (ENI) in each subnet, and the private subnet's
+# route table sends internet traffic to it. It forwards that traffic and translates the
+# source address, so private-host can reach the internet without a public address.
+#
+#                        public subnet 10.0.1.0/24
+#   [internet] ── [vpc-router] ── eth1 10.0.1.10 ─┐
+#   198.51.100.10      │                          [nat-instance]
+#                      ├────────── eth2 10.0.2.10 ─┘
+#                      │   private subnet 10.0.2.0/24
+#                      ├── [private-host] 10.0.2.20
+#                      └── [admin] 10.0.3.30   (mgmt subnet 10.0.3.0/24)
+#
+# How vpc-router stands in for a VPC:
+#   - Every ENI has its own link to vpc-router. In the private subnet, host routes and
+#     proxy ARP join the two links into one subnet, so even traffic between two
+#     instances in that subnet passes through vpc-router, as it does in a VPC.
+#   - Per-subnet route tables are policy rules: traffic from the private subnet uses
+#     table 200, whose default route points at nat-instance's private ENI.
+#   - The source/destination check is one iptables chain per ENI: ENI-PUBLIC for
+#     nat-instance's eth1 and ENI-PRIVATE for its eth2. Both start on, as in AWS.
+#   - 198.51.100.0/24 stands in for the internet, and it can only reach the public subnet.
+#
+# Deploy: sudo containerlab deploy -t lab7.1-nat-instance.clab.yml
+
+name: lab7-1-nat-instance
+
+topology:
+  nodes:
+    vpc-router:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.conf.all.send_redirects=0
+        - sysctl -w net.ipv4.conf.all.rp_filter=0
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip link set eth4 up
+        - ip link set eth5 up
+        # Public subnet: nat-instance's primary ENI
+        - ip addr add 10.0.1.1/24 dev eth1
+        # Private subnet: two ENIs on separate links, joined by host routes and proxy ARP
+        - ip addr add 10.0.2.1/32 dev eth2
+        - ip addr add 10.0.2.1/32 dev eth3
+        - ip route add 10.0.2.10/32 dev eth2   # nat-instance's secondary ENI
+        - ip route add 10.0.2.20/32 dev eth3   # private-host
+        - sysctl -w net.ipv4.conf.eth2.proxy_arp=1
+        - sysctl -w net.ipv4.conf.eth3.proxy_arp=1
+        # Mgmt subnet
+        - ip addr add 10.0.3.1/24 dev eth4
+        # The internet side, where an internet gateway would be
+        - ip addr add 198.51.100.1/24 dev eth5
+        # Private subnet route table: VPC-local traffic stays local, the rest goes to nat-instance
+        - ip rule add iif eth2 to 10.0.0.0/16 lookup main priority 100
+        - ip rule add iif eth3 to 10.0.0.0/16 lookup main priority 100
+        - ip rule add iif eth2 lookup 200 priority 110
+        - ip rule add iif eth3 lookup 200 priority 110
+        - ip route add default via 10.0.2.10 dev eth2 onlink table 200
+        # Source/destination check on nat-instance's two ENIs
+        - iptables -N ENI-PUBLIC
+        - iptables -A ENI-PUBLIC -i eth1 ! -s 10.0.1.10 -j DROP
+        - iptables -A ENI-PUBLIC -o eth1 ! -d 10.0.1.10 -j DROP
+        - iptables -N ENI-PRIVATE
+        - iptables -A ENI-PRIVATE -i eth2 ! -s 10.0.2.10 -j DROP
+        - iptables -A ENI-PRIVATE -o eth2 ! -d 10.0.2.10 -j DROP
+        - iptables -A FORWARD -j ENI-PUBLIC
+        - iptables -A FORWARD -j ENI-PRIVATE
+        # The internet only reaches the public subnet, standing in for public IP addresses
+        - iptables -A FORWARD -i eth5 ! -d 10.0.1.0/24 -j DROP
+
+    nat-instance:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - scripts/whoami.py:/whoami.py
+      exec:
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.0.1.10/24 dev eth1   # primary ENI, public subnet
+        - ip addr add 10.0.2.10/24 dev eth2   # secondary ENI, private subnet
+        - ip route replace default via 10.0.1.1 dev eth1
+        - sysctl -w net.ipv4.ip_forward=1
+        # Loose reverse-path filtering, as AWS advises for a second ENI
+        - sysctl -w net.ipv4.conf.all.rp_filter=2
+        - sysctl -w net.ipv4.conf.eth1.rp_filter=2
+        - sysctl -w net.ipv4.conf.eth2.rp_filter=2
+        # NAT: traffic leaving the public ENI takes the public ENI's address
+        - iptables -t nat -A POSTROUTING -o eth1 -j MASQUERADE
+        - sh -c "python3 /whoami.py 8000 nat-instance >/dev/null 2>&1 &"
+
+    private-host:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.0.2.20/24 dev eth1
+        - ip route replace default via 10.0.2.1
+
+    admin:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.0.3.30/24 dev eth1
+        - ip route replace default via 10.0.3.1
+
+    internet:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - scripts/whoami.py:/whoami.py
+      exec:
+        - ip link set eth1 up
+        - ip addr add 198.51.100.10/24 dev eth1
+        - ip route replace default via 198.51.100.1
+        - sh -c "python3 /whoami.py 80 internet >/dev/null 2>&1 &"
+
+  links:
+    - endpoints: ["nat-instance:eth1", "vpc-router:eth1"]
+    - endpoints: ["nat-instance:eth2", "vpc-router:eth2"]
+    - endpoints: ["private-host:eth1", "vpc-router:eth3"]
+    - endpoints: ["admin:eth1", "vpc-router:eth4"]
+    - endpoints: ["internet:eth1", "vpc-router:eth5"]
+
+# -------------------------------------------------------------
+# EXERCISES
+# -------------------------------------------------------------
+# 1. private-host can't reach the internet yet. The private route table sends the request
+#    to nat-instance's private ENI, but the source/destination check on that ENI drops a
+#    packet addressed to someone else:
+#      docker exec clab-lab7-1-nat-instance-private-host curl -s -m3 http://198.51.100.10/
+#      docker exec clab-lab7-1-nat-instance-vpc-router iptables -L ENI-PRIVATE -v -n
+#
+# 2. Turn the check off on the private ENI. The request now works, and the internet sees
+#    nat-instance's public address, not private-host's:
+#      docker exec clab-lab7-1-nat-instance-vpc-router iptables -F ENI-PRIVATE
+#      docker exec clab-lab7-1-nat-instance-private-host curl -s -m3 http://198.51.100.10/
+#    Expect: "internet sees you as 10.0.1.10"
+#    The public ENI's check can stay on: after NAT, its packets carry its own address.
+#
+# EXPERIMENT A: no NAT
+# 3. Remove the NAT rule. Packets now leave the public ENI with private-host's address,
+#    and the check on the public ENI drops them:
+#      docker exec clab-lab7-1-nat-instance-nat-instance iptables -t nat -D POSTROUTING -o eth1 -j MASQUERADE
+#      docker exec clab-lab7-1-nat-instance-private-host curl -s -m3 http://198.51.100.10/   # fails
+#      docker exec clab-lab7-1-nat-instance-vpc-router iptables -L ENI-PUBLIC -v -n
+#
+# 4. Turn that check off too. The request reaches the internet from 10.0.2.20, and the
+#    reply has no way back to a private address:
+#      docker exec clab-lab7-1-nat-instance-vpc-router iptables -F ENI-PUBLIC
+#      docker exec clab-lab7-1-nat-instance-private-host curl -s -m3 http://198.51.100.10/   # fails
+#      docker exec clab-lab7-1-nat-instance-internet timeout 5 tcpdump -c2 -n -i eth1 tcp port 80
+#
+# 5. Put NAT and the public ENI's check back:
+#      docker exec clab-lab7-1-nat-instance-nat-instance iptables -t nat -A POSTROUTING -o eth1 -j MASQUERADE
+#      docker exec clab-lab7-1-nat-instance-vpc-router iptables -A ENI-PUBLIC -i eth1 ! -s 10.0.1.10 -j DROP
+#      docker exec clab-lab7-1-nat-instance-vpc-router iptables -A ENI-PUBLIC -o eth1 ! -d 10.0.1.10 -j DROP
+#
+# EXPERIMENT B: no forwarding
+# 6. Without IP forwarding, nat-instance drops traffic that isn't addressed to it:
+#      docker exec clab-lab7-1-nat-instance-nat-instance sysctl -w net.ipv4.ip_forward=0
+#      docker exec clab-lab7-1-nat-instance-private-host curl -s -m3 http://198.51.100.10/   # fails
+#      docker exec clab-lab7-1-nat-instance-nat-instance sysctl -w net.ipv4.ip_forward=1
+#
+# EXPERIMENT C: replies leave by the wrong ENI
+# 7. admin reaches nat-instance's public ENI, but not its private one:
+#      docker exec clab-lab7-1-nat-instance-admin curl -s -m3 http://10.0.1.10:8000/   # works
+#      docker exec clab-lab7-1-nat-instance-admin curl -s -m3 http://10.0.2.10:8000/   # fails
+#    The request arrives on eth2, but nat-instance has one default route, through eth1. The
+#    reply leaves eth1 with source 10.0.2.10, and eth1's source/destination check drops it:
+#      docker exec clab-lab7-1-nat-instance-nat-instance ip route get 10.0.3.30 from 10.0.2.10
+#
+# 8. Add a policy route, so traffic from the private ENI's address leaves through that ENI:
+#      docker exec clab-lab7-1-nat-instance-nat-instance ip rule add from 10.0.2.10 table 102
+#      docker exec clab-lab7-1-nat-instance-nat-instance ip route add default via 10.0.2.1 dev eth2 table 102
+#      docker exec clab-lab7-1-nat-instance-admin curl -s -m3 http://10.0.2.10:8000/   # works
+#    Amazon Linux 2023 adds rules like these for every extra ENI. Other distributions
+#    need them added by hand.

@@ -1,0 +1,149 @@
+# Lab 7.3: MetalLB's L2 and BGP Modes, Simulated
+#
+# MetalLB gives a Kubernetes LoadBalancer service an IP address on networks with no cloud
+# load balancer. Its speaker, on every node, makes that IP reachable in one of two ways:
+#   - L2 mode: one node answers ARP for the IP. If that node fails, another node takes
+#     the IP over and sends a gratuitous ARP.
+#   - BGP mode: every node announces the IP to the router as a /32, and the router
+#     spreads connections across the nodes with ECMP (equal-cost multi-path).
+# This lab plays the speaker's part with plain Linux and FRR. There is no Kubernetes here.
+#
+#   [client] ── [router] ── [sw] ─┬─ [node1] 10.10.0.11
+#   10.20.0.10   AS 64500         ├─ [node2] 10.10.0.12
+#                                 └─ [node3] 10.10.0.13   (nodes: AS 64501)
+#
+#   L2 mode service IP:  10.10.0.200, inside the nodes' subnet, held by node1 at first
+#   BGP mode service IP: 192.0.2.10, on every node's loopback, announced over BGP
+#   Each node answers HTTP on port 8080 with its own name.
+#
+# Deploy: sudo containerlab deploy -t lab7.3-metallb.clab.yml
+
+name: lab7-3-metallb
+
+topology:
+  nodes:
+    client:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.20.0.10/24 dev eth1
+        - ip route replace default via 10.20.0.1
+
+    router:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - bgp-configs/router.conf:/etc/frr/frr.conf
+        - bgp-configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.20.0.1/24 dev eth1     # client's subnet
+        - ip addr add 10.10.0.1/24 dev eth2     # nodes' subnet
+        - sysctl -w net.ipv4.ip_forward=1
+        # Hash on addresses and ports, so each new connection can take a different node
+        - sysctl -w net.ipv4.fib_multipath_hash_policy=1
+
+    sw:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link add name br0 type bridge
+        - ip link set br0 up
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - ip link set eth4 master br0
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip link set eth4 up
+
+    node1:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - bgp-configs/node1.conf:/etc/frr/frr.conf
+        - bgp-configs/daemons:/etc/frr/daemons
+        - scripts/whoami.py:/whoami.py
+        - scripts/garp.py:/garp.py
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.10.0.11/24 dev eth1
+        - ip route replace default via 10.10.0.1
+        - ip addr add 192.0.2.10/32 dev lo        # BGP mode service IP
+        - ip addr add 10.10.0.200/32 dev eth1     # L2 mode service IP: node1 starts as its owner
+        - sh -c "python3 /whoami.py 8080 node1 >/dev/null 2>&1 &"
+
+    node2:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - bgp-configs/node2.conf:/etc/frr/frr.conf
+        - bgp-configs/daemons:/etc/frr/daemons
+        - scripts/whoami.py:/whoami.py
+        - scripts/garp.py:/garp.py
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.10.0.12/24 dev eth1
+        - ip route replace default via 10.10.0.1
+        - ip addr add 192.0.2.10/32 dev lo        # BGP mode service IP
+        - sh -c "python3 /whoami.py 8080 node2 >/dev/null 2>&1 &"
+
+    node3:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - bgp-configs/node3.conf:/etc/frr/frr.conf
+        - bgp-configs/daemons:/etc/frr/daemons
+        - scripts/whoami.py:/whoami.py
+        - scripts/garp.py:/garp.py
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.10.0.13/24 dev eth1
+        - ip route replace default via 10.10.0.1
+        - ip addr add 192.0.2.10/32 dev lo        # BGP mode service IP
+        - sh -c "python3 /whoami.py 8080 node3 >/dev/null 2>&1 &"
+
+  links:
+    - endpoints: ["client:eth1", "router:eth1"]
+    - endpoints: ["router:eth2", "sw:eth1"]
+    - endpoints: ["node1:eth1", "sw:eth2"]
+    - endpoints: ["node2:eth1", "sw:eth3"]
+    - endpoints: ["node3:eth1", "sw:eth4"]
+
+# -------------------------------------------------------------
+# EXERCISES
+# -------------------------------------------------------------
+# L2 MODE
+# 1. Every request to the L2 service IP lands on node1, the node that answers ARP for it:
+#      docker exec clab-lab7-3-metallb-client sh -c 'for i in 1 2 3 4 5 6; do curl -s http://10.10.0.200:8080/; done'
+#      docker exec clab-lab7-3-metallb-router ip neigh show 10.10.0.200
+#      docker exec clab-lab7-3-metallb-node1 ip link show eth1      # the same MAC address
+#
+# 2. node1 fails, and node2 takes the IP over and announces it with a gratuitous ARP:
+#      docker exec clab-lab7-3-metallb-node1 ip addr del 10.10.0.200/32 dev eth1
+#      docker exec clab-lab7-3-metallb-node2 ip addr add 10.10.0.200/32 dev eth1
+#      docker exec clab-lab7-3-metallb-node2 python3 /garp.py eth1 10.10.0.200
+#      docker exec clab-lab7-3-metallb-router ip neigh show 10.10.0.200      # node2's MAC now
+#      docker exec clab-lab7-3-metallb-client curl -s http://10.10.0.200:8080/
+#    Without the gratuitous ARP, the router keeps sending to node1's MAC address until its
+#    ARP entry expires and it asks again.
+#
+# BGP MODE
+# 3. The router learned 192.0.2.10/32 from all three nodes, and installed three next hops:
+#      docker exec -it clab-lab7-3-metallb-router vtysh -c "show bgp ipv4 unicast 192.0.2.10/32"
+#      docker exec -it clab-lab7-3-metallb-router vtysh -c "show ip route 192.0.2.10/32"
+#
+# 4. Each new connection uses a new source port, so the hash spreads connections across nodes:
+#      docker exec clab-lab7-3-metallb-client sh -c 'for i in 1 2 3 4 5 6 7 8 9; do curl -s http://192.0.2.10:8080/; done'
+#
+# 5. node3 stops announcing the IP, as a speaker does when its node goes away. The router
+#    drops that path, and connections only reach node1 and node2:
+#      docker exec -it clab-lab7-3-metallb-node3 vtysh -c "conf t" -c "router bgp 64501" \
+#        -c "address-family ipv4 unicast" -c "no network 192.0.2.10/32"
+#      docker exec -it clab-lab7-3-metallb-router vtysh -c "show ip route 192.0.2.10/32"
+#      docker exec clab-lab7-3-metallb-client sh -c 'for i in 1 2 3 4 5 6 7 8 9; do curl -s http://192.0.2.10:8080/; done'

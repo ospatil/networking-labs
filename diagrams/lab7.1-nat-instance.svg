@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 516" width="752" height="516" role="img" aria-label="Lab 7.1 NAT instance with two ENIs. vpc-router connects the internet, 198.51.100.10, and three subnets: public 10.0.1.0/24 with nat-instance&#x27;s eth1 at 10.0.1.10, private 10.0.2.0/24 with nat-instance&#x27;s eth2 at 10.0.2.10 and private-host at 10.0.2.20, and mgmt 10.0.3.0/24 with admin at 10.0.3.30. private-host reaches the internet when the private route table sends 0.0.0.0/0 to nat-instance&#x27;s eth2, the source/destination check on eth2 is off, and nat-instance translates the source to 10.0.1.10. When admin connects to 10.0.2.10, the reply leaves eth1 with source 10.0.2.10 and eth1&#x27;s check drops it, until a policy route sends replies from 10.0.2.10 out of eth2.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .bdom { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+    .cdom { fill: none; stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="516" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">ONE INSTANCE, AN ENI IN EACH SUBNET</text>
+    <rect class="box" x="0" y="76" width="130" height="48" rx="4"/>
+    <text x="65" y="96">internet</text>
+    <text class="lbl" x="65" y="112">198.51.100.10</text>
+    <rect class="box" x="190" y="20" width="150" height="264" rx="4"/>
+    <text x="265" y="132">vpc-router</text>
+    <text class="lbl" x="265" y="148">route tables</text>
+    <text class="lbl" x="265" y="164">src/dst check</text>
+    <text class="lbl" x="265" y="180">per ENI</text>
+    <rect class="zone" x="400" y="20" width="320" height="68" rx="6"/>
+    <text class="lbl s" x="410" y="36">public 10.0.1.0/24</text>
+    <rect class="zone" x="400" y="100" width="320" height="124" rx="6"/>
+    <text class="lbl s" x="410" y="116">private 10.0.2.0/24</text>
+    <rect class="zone" x="400" y="236" width="320" height="52" rx="6"/>
+    <text class="lbl s" x="410" y="252">mgmt 10.0.3.0/24</text>
+    <rect class="fill-hot" x="560" y="30" width="150" height="116" rx="4"/>
+    <text x="635" y="68">nat-instance</text>
+    <text class="lbl hot-t" x="635" y="84">eth1 10.0.1.10</text>
+    <text class="lbl hot-t" x="635" y="100">eth2 10.0.2.10</text>
+    <text class="lbl hot-t" x="635" y="116">forwards and NATs</text>
+    <rect class="box" x="560" y="164" width="150" height="48" rx="4"/>
+    <text x="635" y="184">private-host</text>
+    <text class="lbl" x="635" y="200">10.0.2.20</text>
+    <rect class="box" x="560" y="240" width="150" height="40" rx="4"/>
+    <text x="635" y="256">admin</text>
+    <text class="lbl" x="635" y="272">10.0.3.30</text>
+    <line class="ln" x1="130" y1="100" x2="190" y2="100"/>
+    <line class="ln" x1="340" y1="54" x2="560" y2="54"/>
+    <text class="lbl" x="450" y="66">eth1 · ENI-PUBLIC</text>
+    <line class="ln" x1="340" y1="128" x2="560" y2="128"/>
+    <text class="lbl" x="450" y="140">eth2 · ENI-PRIVATE</text>
+    <line class="ln" x1="340" y1="188" x2="560" y2="188"/>
+    <line class="ln" x1="340" y1="260" x2="560" y2="260"/>
+    <text class="zt" x="0" y="318">PRIVATE-HOST TO THE INTERNET</text>
+    <rect class="box" x="0" y="334" width="128" height="56" rx="4"/>
+    <text x="64" y="358">private-host</text>
+    <text class="lbl" x="64" y="374">10.0.2.20</text>
+    <line class="hot" x1="128" y1="362" x2="146" y2="362" marker-end="url(#ah-hot)"/>
+    <rect class="box" x="148" y="334" width="128" height="56" rx="4"/>
+    <text x="212" y="350">vpc-router</text>
+    <text class="lbl" x="212" y="366">table 200: 0.0.0.0/0</text>
+    <text class="lbl" x="212" y="382">→ nat eth2</text>
+    <line class="hot" x1="276" y1="362" x2="294" y2="362" marker-end="url(#ah-hot)"/>
+    <rect class="fill-hot" x="296" y="334" width="128" height="56" rx="4"/>
+    <text x="360" y="350">nat-instance</text>
+    <text class="lbl hot-t" x="360" y="366">check off on eth2</text>
+    <text class="lbl hot-t" x="360" y="382">NAT to 10.0.1.10</text>
+    <line class="hot" x1="424" y1="362" x2="442" y2="362" marker-end="url(#ah-hot)"/>
+    <rect class="box" x="444" y="334" width="128" height="56" rx="4"/>
+    <text x="508" y="350">vpc-router</text>
+    <text class="lbl" x="508" y="366">eth1 check passes</text>
+    <text class="lbl" x="508" y="382">its own address</text>
+    <line class="hot" x1="572" y1="362" x2="590" y2="362" marker-end="url(#ah-hot)"/>
+    <rect class="box" x="592" y="334" width="128" height="56" rx="4"/>
+    <text x="656" y="358">internet</text>
+    <text class="lbl" x="656" y="374">sees 10.0.1.10</text>
+    <text class="zt" x="0" y="414">ADMIN TO THE SECOND ENI · THE REPLY NEEDS A POLICY ROUTE</text>
+    <rect class="box" x="0" y="430" width="168" height="24" rx="4"/>
+    <text x="84" y="446">admin → 10.0.2.10</text>
+    <line class="bad" x1="168" y1="442" x2="182" y2="442" marker-end="url(#ah-bad)"/>
+    <rect class="box" x="184" y="430" width="168" height="24" rx="4"/>
+    <text x="268" y="446">in on eth2</text>
+    <line class="bad" x1="352" y1="442" x2="366" y2="442" marker-end="url(#ah-bad)"/>
+    <rect class="box" x="368" y="430" width="168" height="24" rx="4"/>
+    <text x="452" y="446">reply out eth1</text>
+    <line class="bad" x1="536" y1="442" x2="550" y2="442" marker-end="url(#ah-bad)"/>
+    <rect class="fill-bad" x="552" y="430" width="168" height="24" rx="4"/>
+    <text x="636" y="446">dropped by eth1&#x27;s check</text>
+    <rect class="box" x="0" y="460" width="168" height="24" rx="4"/>
+    <text x="84" y="476">admin → 10.0.2.10</text>
+    <line class="hot" x1="168" y1="472" x2="182" y2="472" marker-end="url(#ah-hot)"/>
+    <rect class="box" x="184" y="460" width="168" height="24" rx="4"/>
+    <text x="268" y="476">in on eth2</text>
+    <line class="hot" x1="352" y1="472" x2="366" y2="472" marker-end="url(#ah-hot)"/>
+    <rect class="box" x="368" y="460" width="168" height="24" rx="4"/>
+    <text x="452" y="476">ip rule: out eth2</text>
+    <line class="hot" x1="536" y1="472" x2="550" y2="472" marker-end="url(#ah-hot)"/>
+    <rect class="fill-hot" x="552" y="460" width="168" height="24" rx="4"/>
+    <text x="636" y="476">reply reaches admin</text>
+  </g>
+</svg>

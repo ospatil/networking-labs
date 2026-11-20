@@ -18,8 +18,9 @@
 
 - The labs haven't been started.
 - Every lab's topology diagram is a hand-drawn SVG in `diagrams/`, in the card style of the TIL repo's SA Pro study cards. When a lab changes, update its SVG by hand.
-- `guide.md` is gaining a concise explanation for each lab: the idea, concepts (each explained once, where it first appears), how it works, a bold lead stating what's counterintuitive, an AWS line, and optional detail in a collapsed section. Phase 1 and Lab 5.8 are done. The rest follows one phase per commit, written to the TIL repo's `AGENTS.md` writing rules, with AWS claims checked against AWS docs.
-- Next action: set up the environment below, then start Lab 1.1.
+- `guide.md` is gaining a concise explanation for each lab: the idea, concepts (each explained once, where it first appears), how it works, a bold lead stating what's counterintuitive, an AWS line, and optional detail in a collapsed section. Phase 1, Lab 5.8 and Phase 7 are done. The rest follows one phase per commit, written to the TIL repo's `AGENTS.md` writing rules, with AWS claims checked against AWS docs.
+- Phase 7 (labs 7.1 NAT instance, 7.2 multicast, 7.3 MetalLB modes) is committed with docs, diagrams and `tests/verify-labs.sh` checks, but has never been deployed. On 2026-11-20, Multipass couldn't reach the `clab` VM ("ssh connection failed: No route to host"), although the VM answered ping and SSH from the user session. Restarting `multipassd` didn't help, and a Mac reboot is pending. The FRR `router pim` syntax in `phase7/mcast-configs/` is the least certain part.
+- Next action: after the reboot, confirm `multipass exec clab -- true` works, copy the repo into the VM as `~/networking-labs-dev`, run `tests/verify-labs.sh '^7\.'`, and fix what fails. Then continue the guide explanations with Phase 2, and start Lab 1.1 when the labs come off hold.
 
 ---
 
@@ -210,6 +211,14 @@ networking-labs/
 │   ├── lab6.5-resiliency.clab.yml
 │   ├── configs/
 │   └── resiliency-configs/
+│
+├── phase7/                     ← More Routing Patterns
+│   ├── lab7.1-nat-instance.clab.yml
+│   ├── lab7.2-multicast.clab.yml
+│   ├── lab7.3-metallb.clab.yml
+│   ├── bgp-configs/
+│   ├── mcast-configs/
+│   └── scripts/                ← HTTP, multicast and gratuitous ARP helpers
 │
 └── tests/
     └── verify-labs.sh          ← Deploys and checks every lab
@@ -1151,6 +1160,92 @@ sudo docker exec -it clab-lab6-5-resiliency-on-prem-router vtysh -c "show ip rou
 sudo docker exec clab-lab6-5-resiliency-edge-loc1 ip link set eth2 down
 sudo docker exec -it clab-lab6-5-resiliency-on-prem-router vtysh -c "show ip route 10.0.0.0/24"
 ```
+
+---
+
+## Phase 7: More Routing Patterns
+
+Three patterns outside the Direct Connect path: an instance that routes and NATs between two subnets, IP multicast, and MetalLB's two modes. Each builds on earlier labs, and the [guide](guide.md#phase-7-more-routing-patterns) says which.
+
+#### Lab 7.1: An Instance in Two Subnets that Routes and NATs
+> 📋 [Learning objectives](learning-plan.md#lab-71-an-instance-in-two-subnets-that-routes-and-nats) · 🗺 [Guide](guide.md#lab-71-an-instance-in-two-subnets-that-routes-and-nats)
+
+`nat-instance` has a network interface (ENI) in the public subnet and one in the private subnet. The private subnet's route table sends internet traffic to the private ENI.
+
+```bash
+cd ~/networking-labs/phase7
+sudo containerlab deploy -t lab7.1-nat-instance.clab.yml
+```
+
+**Key exercise: the source/destination check.** The check on the private ENI drops the request until you turn it off. Then the internet sees the NAT address, 10.0.1.10:
+
+```bash
+sudo docker exec clab-lab7-1-nat-instance-private-host curl -s -m3 http://198.51.100.10/   # fails
+sudo docker exec clab-lab7-1-nat-instance-vpc-router iptables -F ENI-PRIVATE
+sudo docker exec clab-lab7-1-nat-instance-private-host curl -s -m3 http://198.51.100.10/
+```
+
+**Key exercise: replies that leave through the wrong ENI.** `admin` can't reach the private ENI until a policy route sends replies back out of it:
+
+```bash
+sudo docker exec clab-lab7-1-nat-instance-admin curl -s -m3 http://10.0.2.10:8000/   # fails
+sudo docker exec clab-lab7-1-nat-instance-nat-instance ip rule add from 10.0.2.10 table 102
+sudo docker exec clab-lab7-1-nat-instance-nat-instance ip route add default via 10.0.2.1 dev eth2 table 102
+sudo docker exec clab-lab7-1-nat-instance-admin curl -s -m3 http://10.0.2.10:8000/
+```
+
+**More experiments:** removing NAT and turning off forwarding are in the exercises at the end of `lab7.1-nat-instance.clab.yml`.
+
+#### Lab 7.2: IP Multicast
+> 📋 [Learning objectives](learning-plan.md#lab-72-ip-multicast) · 🗺 [Guide](guide.md#lab-72-ip-multicast)
+
+```bash
+sudo containerlab deploy -t lab7.2-multicast.clab.yml
+```
+
+**Key exercise: join, send, receive.** Use three terminals. Join the group on `rcv1`, start the sender, then look at the state on `r2`:
+
+```bash
+sudo docker exec -it clab-lab7-2-multicast-rcv1 python3 /mcast.py recv 239.1.1.1 5000 10.2.0.11
+sudo docker exec -it clab-lab7-2-multicast-sender python3 /mcast.py send 239.1.1.1 5000
+sudo docker exec -it clab-lab7-2-multicast-r2 vtysh -c "show ip igmp groups" -c "show ip mroute"
+```
+
+**Key exercise: IGMP snooping.** `bystander` sees nothing until you turn snooping off on `sw`:
+
+```bash
+sudo docker exec clab-lab7-2-multicast-bystander timeout 5 tcpdump -n -i eth1 udp port 5000
+sudo docker exec clab-lab7-2-multicast-sw ip link set br0 type bridge mcast_snooping 0
+sudo docker exec clab-lab7-2-multicast-bystander timeout 5 tcpdump -n -i eth1 udp port 5000
+```
+
+**More experiments:** watching the tree get pruned when the last receiver leaves is in the exercises at the end of `lab7.2-multicast.clab.yml`.
+
+#### Lab 7.3: MetalLB's L2 and BGP Modes
+> 📋 [Learning objectives](learning-plan.md#lab-73-metallbs-l2-and-bgp-modes) · 🗺 [Guide](guide.md#lab-73-metallbs-l2-and-bgp-modes)
+
+```bash
+sudo containerlab deploy -t lab7.3-metallb.clab.yml
+```
+
+**Key exercise: L2 mode is failover.** Every request lands on `node1`. Move the IP to `node2` and announce it:
+
+```bash
+sudo docker exec clab-lab7-3-metallb-client sh -c 'for i in 1 2 3 4 5 6; do curl -s http://10.10.0.200:8080/; done'
+sudo docker exec clab-lab7-3-metallb-node1 ip addr del 10.10.0.200/32 dev eth1
+sudo docker exec clab-lab7-3-metallb-node2 ip addr add 10.10.0.200/32 dev eth1
+sudo docker exec clab-lab7-3-metallb-node2 python3 /garp.py eth1 10.10.0.200
+sudo docker exec clab-lab7-3-metallb-client curl -s http://10.10.0.200:8080/
+```
+
+**Key exercise: BGP mode spreads connections.** The router holds three paths, and new connections land on different nodes:
+
+```bash
+sudo docker exec -it clab-lab7-3-metallb-router vtysh -c "show ip route 192.0.2.10/32"
+sudo docker exec clab-lab7-3-metallb-client sh -c 'for i in 1 2 3 4 5 6 7 8 9; do curl -s http://192.0.2.10:8080/; done'
+```
+
+**More experiments:** withdrawing one node's announcement is in the exercises at the end of `lab7.3-metallb.clab.yml`.
 
 ---
 

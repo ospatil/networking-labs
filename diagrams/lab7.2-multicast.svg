@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 442" width="752" height="442" role="img" aria-label="Lab 7.2 IP multicast. sender 10.1.0.10 sends to group 239.1.1.1 through r1, which is also the rendezvous point at 10.255.0.1, and r2, the IGMP querier for the receivers&#x27; subnet. sw is a Linux bridge with IGMP snooping. rcv1 joins the group; rcv2 and bystander don&#x27;t. rcv1&#x27;s IGMP report tells r2 there is a member, r2 sends a PIM join towards the RP, and the stream flows down that tree. With snooping on, sw sends the stream only to rcv1&#x27;s port. With snooping off, it floods every port. When rcv1 leaves, r2 prunes the tree and the stream stops crossing the r1-r2 link.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .bdom { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+    .cdom { fill: none; stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="442" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">ONE STREAM, SENT ONCE, COPIED ONLY WHERE MEMBERS ARE</text>
+    <rect class="box" x="0" y="72" width="120" height="56" rx="4"/>
+    <text x="60" y="88">sender</text>
+    <text class="lbl" x="60" y="104">10.1.0.10</text>
+    <text class="lbl" x="60" y="120">→ 239.1.1.1</text>
+    <rect class="fill-hot" x="160" y="72" width="120" height="56" rx="4"/>
+    <text x="220" y="88">r1</text>
+    <text class="lbl hot-t" x="220" y="104">RP 10.255.0.1</text>
+    <text class="lbl hot-t" x="220" y="120">PIM</text>
+    <rect class="fill-hot" x="320" y="72" width="120" height="56" rx="4"/>
+    <text x="380" y="88">r2</text>
+    <text class="lbl hot-t" x="380" y="104">IGMP querier</text>
+    <text class="lbl hot-t" x="380" y="120">PIM</text>
+    <rect class="box" x="480" y="72" width="100" height="56" rx="4"/>
+    <text x="530" y="88">sw</text>
+    <text class="lbl" x="530" y="104">IGMP</text>
+    <text class="lbl" x="530" y="120">snooping</text>
+    <rect class="fill-hot" x="620" y="20" width="100" height="48" rx="4"/>
+    <text x="670" y="40">rcv1</text>
+    <text class="lbl hot-t" x="670" y="56">member</text>
+    <rect class="ghost" x="620" y="76" width="100" height="48" rx="4"/>
+    <text x="670" y="96">rcv2</text>
+    <text class="lbl" x="670" y="112">not joined</text>
+    <rect class="ghost" x="620" y="132" width="100" height="48" rx="4"/>
+    <text x="670" y="152">bystander</text>
+    <text class="lbl" x="670" y="168">not joined</text>
+    <line class="hot" x1="120" y1="100" x2="158" y2="100" marker-end="url(#ah-hot)"/>
+    <line class="hot" x1="280" y1="100" x2="318" y2="100" marker-end="url(#ah-hot)"/>
+    <line class="hot" x1="440" y1="100" x2="478" y2="100" marker-end="url(#ah-hot)"/>
+    <path class="hot" d="M580,90 H600 V44 H618" marker-end="url(#ah-hot)"/>
+    <path class="ln dash" d="M580,100 H618"/>
+    <path class="ln dash" d="M580,110 H600 V156 H620"/>
+    <text class="lbl" x="300" y="152">10.0.12.0/30</text>
+    <text class="lbl" x="530" y="152">receivers 10.2.0.0/24</text>
+    <text class="zt" x="0" y="210">HOW THE TREE GETS BUILT</text>
+    <rect class="box" x="0" y="226" width="168" height="56" rx="4"/>
+    <text x="84" y="242">1 · rcv1 joins</text>
+    <text class="lbl" x="84" y="258">IGMP report</text>
+    <text class="lbl" x="84" y="274">to r2</text>
+    <line class="hot" x1="168" y1="254" x2="182" y2="254" marker-end="url(#ah-hot)"/>
+    <rect class="box" x="184" y="226" width="168" height="56" rx="4"/>
+    <text x="268" y="242">2 · r2 joins the tree</text>
+    <text class="lbl" x="268" y="258">PIM join</text>
+    <text class="lbl" x="268" y="274">towards the RP</text>
+    <line class="hot" x1="352" y1="254" x2="366" y2="254" marker-end="url(#ah-hot)"/>
+    <rect class="box" x="368" y="226" width="168" height="56" rx="4"/>
+    <text x="452" y="242">3 · sender starts</text>
+    <text class="lbl" x="452" y="258">r1 forwards</text>
+    <text class="lbl" x="452" y="274">down the tree</text>
+    <line class="hot" x1="536" y1="254" x2="550" y2="254" marker-end="url(#ah-hot)"/>
+    <rect class="fill-hot" x="552" y="226" width="168" height="56" rx="4"/>
+    <text x="636" y="242">4 · rcv1 receives</text>
+    <text class="lbl hot-t" x="636" y="258">one copy per</text>
+    <text class="lbl hot-t" x="636" y="274">link with members</text>
+    <text class="zt" x="0" y="312">IGMP SNOOPING ON SW</text>
+    <rect class="fill-hot" x="0" y="328" width="350" height="36" rx="4"/>
+    <text x="175" y="350">on · only rcv1&#x27;s port gets the stream</text>
+    <rect class="box" x="370" y="328" width="350" height="36" rx="4"/>
+    <text x="545" y="350">off · every port gets it, like a broadcast</text>
+    <text class="lbl s" x="0" y="392">When the last member leaves, r2 prunes the tree and the stream stops crossing r1-r2.</text>
+    <text class="lbl s" x="0" y="408">In AWS, only a transit gateway routes multicast, and not over Direct Connect or VPN.</text>
+  </g>
+</svg>

@@ -349,3 +349,182 @@ Four concurrent scenarios: appliance cluster failover, per-ENI security isolatio
 A two-port LAG to location 1, and a single connection to location 2.
 
 ![Lab 6.5: a LAG to location 1 and one link to location 2, and what each failure costs](diagrams/lab6.5-resiliency.svg)
+
+---
+
+## Phase 7: More Routing Patterns
+
+Three patterns outside the Direct Connect path. Each one is built from pieces that earlier labs introduced:
+
+- **Lab 7.1:** an instance that forwards traffic between two subnets and translates addresses on the way. A NAT instance or a network appliance does this job.
+- **Lab 7.2:** IP multicast, where one sender reaches many receivers and sends each packet once.
+- **Lab 7.3:** the two ways MetalLB makes a Kubernetes service IP reachable on a network with no cloud load balancer.
+
+### Lab 7.1: An Instance in Two Subnets that Routes and NATs
+> 📋 [Learning objectives](learning-plan.md#lab-71-an-instance-in-two-subnets-that-routes-and-nats) · 📖 [Commands](README.md#lab-71-an-instance-in-two-subnets-that-routes-and-nats)
+
+**The idea:** an instance becomes a router when three things line up. The subnet's route table sends traffic to the instance, the VPC lets the instance receive traffic addressed to other hosts, and the instance forwards that traffic. NAT then gives the traffic an address the internet can reply to.
+
+![Lab 7.1: nat-instance with an ENI in the public and private subnets, the path from private-host to the internet, and the reply path that needs a policy route](diagrams/lab7.1-nat-instance.svg)
+
+**Concepts**
+
+- **ENI (elastic network interface):** a virtual network card attached to an instance. Each ENI lives in one subnet and has its own private IP address and MAC address. An instance with two ENIs sits in two subnets at once.
+- **Route table target:** each subnet has a route table, and a route's target can be a gateway or a specific ENI. Here the private subnet's route table sends 0.0.0.0/0 to `nat-instance`'s private ENI.
+- **Source/destination check:** by default, AWS drops two kinds of packet at an ENI:
+  - a packet the ENI sends with a source address other than its own
+  - a packet delivered to the ENI with a destination address other than its own
+
+  A router has to do both, so the check has to be off. The setting belongs to each ENI, not to the instance as a whole.
+- **IP forwarding:** the Linux setting `net.ipv4.ip_forward`, which lets a host pass packets from one interface to another. With forwarding off, the host drops every packet that isn't addressed to it.
+- **NAT (network address translation):** `nat-instance` rewrites the source address of each outgoing packet to its public ENI's address, 10.0.1.10, and remembers the connection. Replies come back to 10.0.1.10, and NAT rewrites the destination back to the private host. This kind of NAT is also called source NAT, or masquerading.
+- **Policy-based routing:** routing on more than the destination address. `ip rule add from 10.0.2.10 table 102` sends every packet with source address 10.0.2.10 to routing table 102.
+- **Explained in earlier labs:** [subnets and ARP](#lab-11-first-topology), and [moving IPs and ENIs between instances](#lab-56-eni-simulation-in-vpc).
+
+**How it works:** `private-host` fetches `http://198.51.100.10/`.
+
+1. `private-host` sends the request to its default gateway, `vpc-router`.
+2. The private subnet's route table, table 200 on `vpc-router`, sends 0.0.0.0/0 to `nat-instance`'s private ENI, `eth2`.
+3. The request's destination is 198.51.100.10, not `eth2`'s address. While the check on `eth2` is on, `vpc-router` drops the request at this step. With the check off, `nat-instance` receives it.
+4. `nat-instance` forwards the request out of `eth1`, through its default route, and NAT rewrites the source to 10.0.1.10.
+5. The internet replies to 10.0.1.10. `nat-instance` rewrites the destination back to 10.0.2.20, and sends the reply out of `eth2`.
+
+**Only the ENI that receives forwarded traffic needs the check off.**
+
+- `eth2` receives packets addressed to the internet, and sends replies that come from the internet. Its check has to be off.
+- After NAT, every packet `eth1` sends carries `eth1`'s own address, so `eth1`'s check can stay on.
+- Remove NAT, and `eth1` starts sending packets with `private-host`'s address. `eth1`'s check drops them. With that check off too, the request reaches the internet, but the internet has no route back to 10.0.2.20.
+
+**A second ENI answers through the first one.**
+
+- `admin` connects to 10.0.2.10, the private ENI's address, and the request arrives on `eth2`.
+- `nat-instance` has one default route, through `eth1`. So the reply leaves `eth1`, with source address 10.0.2.10.
+- `eth1`'s source/destination check drops the reply, because 10.0.2.10 isn't `eth1`'s address.
+- A policy route for traffic from 10.0.2.10, through `eth2`, sends the reply back out of the ENI the request came in on.
+
+**In AWS:**
+
+- AWS's NAT instance setup turns off the source/destination check, and points the private subnet's 0.0.0.0/0 route at the instance.
+- A NAT gateway does the same job as a managed service, with no instance to patch or scale.
+- Amazon Linux 2023 adds policy routes for each extra ENI automatically. On other distributions, you add them yourself.
+
+<details>
+<summary>Go deeper</summary>
+
+- **How the lab models the VPC:** every ENI has its own link to `vpc-router`. Host routes and proxy ARP join the two private links into one subnet, so traffic between two instances in the same subnet still passes through `vpc-router`. The source/destination check is an iptables chain per ENI on `vpc-router`.
+- **Reverse-path filtering:** Linux can drop a packet when the route back to its source leaves through a different interface. `nat-instance` uses loose mode, which only checks that some route back exists. AWS's guidance for a second ENI uses the same setting.
+
+</details>
+
+### Lab 7.2: IP Multicast
+> 📋 [Learning objectives](learning-plan.md#lab-72-ip-multicast) · 📖 [Commands](README.md#lab-72-ip-multicast)
+
+**The idea:** a multicast sender sends each packet once, to a group address. Receivers ask to join the group, and routers copy each packet only where the paths to receivers split.
+
+![Lab 7.2: sender, r1 as the RP, r2 as the IGMP querier, and a snooping switch that sends the stream only to rcv1](diagrams/lab7.2-multicast.svg)
+
+**Concepts**
+
+- **Multicast group:** an address in 224.0.0.0/4 that names a stream rather than a host. The range 239.0.0.0/8 is set aside for use inside one organization. This lab uses 239.1.1.1.
+- **IGMP (Internet Group Management Protocol):** how a host tells the router on its subnet which groups it wants.
+  - The host sends a membership report when it joins a group.
+  - One router on the subnet acts as the querier. It asks regularly which groups still have members, and members report again.
+  - Linux hosts use IGMP version 3 by default.
+- **PIM (Protocol Independent Multicast):** how routers build the delivery tree between subnets. PIM has no routing table of its own. It uses the unicast routes to find the way to a source or to the RP.
+- **RP (rendezvous point):** in PIM sparse mode, the router where receivers and senders meet.
+  - A router with members on its subnet joins a tree towards the RP.
+  - The RP connects the sender's traffic to that tree.
+  - Every router must agree on the RP's address. Here the RP is `r1`'s loopback, 10.255.0.1.
+- **(S,G) and (\*,G) state:** a router's forwarding entry for one source S sending to group G, or for any source sending to G. Each entry has one incoming interface and a list of outgoing interfaces.
+- **RPF (reverse path forwarding) check:** a router accepts a group's packets only on the interface it would use to reach the source. The check stops loops, and it's why `r2` needs unicast routes back to 10.1.0.0/24 and to the RP.
+- **IGMP snooping:** a switch reads the IGMP reports passing through it, and records which ports have members of which group. The record is the MDB (multicast database). The switch then sends group traffic only to member ports, and to the port towards the router.
+- **Explained in earlier labs:** [broadcast and flooding](#lab-12-l2-connectivity).
+
+**How it works:** `rcv1` joins 239.1.1.1, then `sender` starts sending.
+
+1. `rcv1`'s kernel sends an IGMP membership report for 239.1.1.1.
+2. `sw` records `rcv1`'s port for the group in its MDB. `r2` records that its `eth2` subnet has a member.
+3. `r2` sends a PIM join for (\*, 239.1.1.1) towards the RP. `r1` adds its `eth2`, the link to `r2`, to the group's outgoing interfaces.
+4. `sender` sends to 239.1.1.1. `r1` is both the RP and the sender's first router, so it forwards the packets down the tree to `r2`.
+5. `r2` forwards the packets out of `eth2`, and `sw` sends them only to `rcv1`'s port.
+6. Both routers now show (10.1.0.10, 239.1.1.1) state in `show ip mroute`.
+
+**Without snooping, multicast floods like broadcast.**
+
+- A switch that doesn't snoop can't tell which ports want a group, so it floods group traffic out of every port.
+- `bystander` and `rcv2` then receive a stream they never asked for, and have to drop it.
+- The cost is the same as broadcast in [Lab 1.2](#lab-12-l2-connectivity).
+
+**The tree shrinks when receivers leave.**
+
+- When the last member on `r2`'s subnet leaves, `r2` sends a PIM prune towards `r1`.
+- `r1` removes the link to `r2` from the group's outgoing interfaces, and the stream stops crossing that link.
+- `sender` doesn't notice. It keeps sending to the group, and `r1` drops the packets.
+
+**In AWS:**
+
+- A VPC doesn't route multicast on its own. A transit gateway can, inside a multicast domain, and only a transit gateway created with multicast support.
+- Members join with IGMPv2, or you register sources and members statically. EC2 instances default to IGMPv3, so receivers have to be switched to IGMPv2.
+- The transit gateway acts as the querier. It sends an IGMPv2 query every two minutes, and removes a member that misses three queries in a row.
+- Multicast doesn't cross Direct Connect, Site-to-Site VPN, peering, or transit gateway Connect attachments. The transit gateway also drops fragmented multicast packets.
+
+<details>
+<summary>Go deeper</summary>
+
+- **Shared tree and source tree:** the (\*,G) tree runs through the RP. Once traffic flows, a router can join a tree straight to the source, the (S,G) tree, which can take a shorter path. In this lab the RP sits on the only path, so both trees use the same links.
+- **SSM (source-specific multicast):** with IGMPv3, a receiver can join a group from one named source. Routers then build the (S,G) tree directly, with no RP. The 232.0.0.0/8 range is reserved for SSM.
+
+</details>
+
+### Lab 7.3: MetalLB's L2 and BGP Modes
+> 📋 [Learning objectives](learning-plan.md#lab-73-metallbs-l2-and-bgp-modes) · 📖 [Commands](README.md#lab-73-metallbs-l2-and-bgp-modes)
+
+**The idea:** a Kubernetes LoadBalancer service needs an IP address that clients outside the cluster can reach. On a network with no cloud load balancer, MetalLB makes the address reachable in one of two ways. Either one node answers ARP for it, or every node announces it to the router over BGP.
+
+![Lab 7.3: in L2 mode node1 answers ARP for the service IP and node2 takes over; in BGP mode all three nodes announce a /32 and the router spreads connections](diagrams/lab7.3-metallb.svg)
+
+**Concepts**
+
+- **LoadBalancer service:** a Kubernetes Service type that asks for an external IP address. In a cloud, the provider's load balancer supplies the address. On bare metal, nothing does until something like MetalLB is installed.
+- **Speaker:** the MetalLB component that runs on every node and makes the service IP reachable. In this lab, Linux commands and FRR play the speaker, and there is no Kubernetes.
+- **L2 mode:** MetalLB picks one node to own each service IP. That node answers ARP for the IP, so every packet for the service arrives at that node. kube-proxy, the Kubernetes component that handles service traffic on each node, then passes connections on to the service's pods.
+- **BGP mode:** every node peers with the router over BGP (Border Gateway Protocol), and announces the service IP as a /32 route. The router sees several equal paths, and spreads connections across the nodes with ECMP (equal-cost multi-path) routing.
+- **Explained in earlier labs:** [ARP](#lab-11-first-topology), [gratuitous ARP and floating IPs](#lab-33-eni-simulation), [eBGP](#lab-41-basic-ebgp-peering), [anycast](#lab-45-anycast), and [ECMP](#lab-61-ecmp--load-balancing-over-dx).
+
+**How it works in L2 mode,** with service IP 10.10.0.200:
+
+1. `router` has a connected route for 10.10.0.0/24, so it sends an ARP request for 10.10.0.200. `node1` answers, and `router` caches `node1`'s MAC address.
+2. Every connection to 10.10.0.200 goes to `node1`.
+3. `node1` fails. `node2` takes the IP and sends a gratuitous ARP. `router` updates its cache, and new connections reach `node2`.
+
+**How it works in BGP mode,** with service IP 192.0.2.10:
+
+1. Each node has 192.0.2.10 on its loopback, and announces 192.0.2.10/32 to `router`.
+2. `router` installs one route with three next hops.
+3. For each new connection, `router` hashes the addresses and ports to pick a next hop. Connections spread across the nodes.
+4. `node3` withdraws its announcement. `router` drops that next hop, and `node3` gets no more connections.
+
+**L2 mode is failover, not load balancing.**
+
+- All traffic for a service IP enters through one node, so that node's bandwidth limits the service.
+- MetalLB's docs say failover takes a few seconds when clients handle gratuitous ARP correctly, and longer with clients that don't.
+- kube-proxy still spreads connections across pods after they reach the node. So pods share the load even though nodes don't.
+
+**BGP mode breaks open connections when nodes change.**
+
+- The router's hash maps each connection to one of the current next hops.
+- When a node joins or leaves, the set of next hops changes, and the router can map an open connection to a different node. That node has no state for the connection, so the connection breaks.
+- MetalLB's docs suggest routers with resilient ECMP hashing, or a service behind an ingress controller, to limit this.
+
+**In practice:**
+
+- L2 mode works on any network. BGP mode needs a router that speaks BGP and does ECMP.
+- With `externalTrafficPolicy: Cluster`, the default, every node attracts traffic. With `Local`, only nodes running the service's pods do. The `Local` policy avoids an extra hop, but can spread traffic unevenly across pods.
+- In a VPC, the VPC network answers ARP itself, as [Lab 1.1](#lab-11-first-topology) explains. Use an AWS load balancer there instead of MetalLB.
+
+<details>
+<summary>Go deeper</summary>
+
+- **What MetalLB adds over this simulation:** it chooses an owner for each service IP, notices when that node fails, and moves the IP. kube-proxy's rules accept traffic for the service IP on the node, so MetalLB doesn't add the IP to a network interface. In the lab, the IP sits on an interface, and you move it by hand.
+
+</details>

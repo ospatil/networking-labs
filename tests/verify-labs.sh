@@ -818,6 +818,91 @@ lab_6_5() {
 }
 
 # ------------------------------------------------------------
+# Phase 7
+# ------------------------------------------------------------
+# answers <desc> <node> <url> <pattern>: an HTTP request returns a line matching the pattern.
+answers() {
+  local desc=$1 node=$2 url=$3 pattern=$4 i
+  for i in $(seq 1 10); do
+    on "$node" curl -s -m3 "$url" | grep -qE "$pattern" && { ok "$desc"; return; }
+    sleep 2
+  done
+  bad "$desc"
+}
+
+lab_7_1() {
+  expect_fail "the check on the private ENI blocks the request" private-host curl -s -m3 http://198.51.100.10/
+  on vpc-router iptables -F ENI-PRIVATE
+  answers "with the check off, the internet sees the NAT address" private-host http://198.51.100.10/ 'sees you as 10\.0\.1\.10$'
+
+  on nat-instance iptables -t nat -D POSTROUTING -o eth1 -j MASQUERADE
+  expect_fail "without NAT, the public ENI's check drops private-host's address" private-host curl -s -m3 http://198.51.100.10/
+  on vpc-router iptables -F ENI-PUBLIC
+  expect_fail "with both checks off, the reply can't return to a private address" private-host curl -s -m3 http://198.51.100.10/
+  on nat-instance iptables -t nat -A POSTROUTING -o eth1 -j MASQUERADE
+  on vpc-router iptables -A ENI-PUBLIC -i eth1 ! -s 10.0.1.10 -j DROP
+  on vpc-router iptables -A ENI-PUBLIC -o eth1 ! -d 10.0.1.10 -j DROP
+  answers "NAT restored" private-host http://198.51.100.10/ 'sees you as 10\.0\.1\.10$'
+
+  on nat-instance sysctl -w net.ipv4.ip_forward=0 >/dev/null
+  expect_fail "without forwarding, nat-instance drops the request" private-host curl -s -m3 http://198.51.100.10/
+  on nat-instance sysctl -w net.ipv4.ip_forward=1 >/dev/null
+
+  answers "admin reaches the public ENI" admin http://10.0.1.10:8000/ 'nat-instance sees you as 10\.0\.3\.30'
+  expect_fail "admin can't reach the private ENI: the reply leaves eth1" admin curl -s -m3 http://10.0.2.10:8000/
+  expect_ok "the reply to admin routes out eth1" nat-instance sh -c "ip route get 10.0.3.30 from 10.0.2.10 | grep -q 'dev eth1'"
+  on nat-instance ip rule add from 10.0.2.10 table 102
+  on nat-instance ip route add default via 10.0.2.1 dev eth2 table 102
+  answers "a policy route sends the reply out eth2" admin http://10.0.2.10:8000/ 'nat-instance sees you as 10\.0\.3\.30'
+}
+
+lab_7_2() {
+  shows "r1 and r2 are PIM neighbours" r2 'show ip pim neighbor' '10\.0\.12\.1'
+  on rcv1 sh -c "python3 -u /mcast.py recv 239.1.1.1 5000 10.2.0.11 >/tmp/rx.log 2>&1 &"
+  shows "r2 learned rcv1's membership" r2 'show ip igmp groups' '239\.1\.1\.1'
+  on sender sh -c "python3 /mcast.py send 239.1.1.1 5000 >/dev/null 2>&1 &"
+  expect_ok "rcv1 receives the stream" rcv1 sh -c "sleep 6; grep -q 'from 10.1.0.10' /tmp/rx.log"
+  shows "r1 has (S,G) state" r1 'show ip mroute' '10\.1\.0\.10 +239\.1\.1\.1'
+  shows "r2 has (S,G) state" r2 'show ip mroute' '10\.1\.0\.10 +239\.1\.1\.1'
+  expect_ok "sw has an MDB entry for the group" sw sh -c "bridge mdb show | grep -q 239.1.1.1"
+  expect_fail "with snooping on, bystander gets nothing" bystander sh -c "timeout 4 tcpdump -c1 -n -i eth1 udp port 5000 2>/dev/null | grep -q UDP"
+  on sw ip link set br0 type bridge mcast_snooping 0
+  expect_ok "with snooping off, bystander gets the stream" bystander sh -c "timeout 4 tcpdump -c1 -n -i eth1 udp port 5000 2>/dev/null | grep -q UDP"
+  on sw ip link set br0 type bridge mcast_snooping 1
+  on rcv1 pkill -f mcast.py
+  sleep 12
+  expect_fail "after the last member leaves, the stream stops crossing r1-r2" r1 sh -c "timeout 4 tcpdump -c1 -n -i eth2 udp port 5000 2>/dev/null | grep -q UDP"
+}
+
+# ecmp_paths <node> <prefix> <count>: the route has this many next hops.
+ecmp_paths() {
+  local node=$1 prefix=$2 want=$3 have i
+  for i in $(seq 1 15); do
+    have=$(vt "$node" "show ip route $prefix" | grep -c ', via ')
+    [ "$have" = "$want" ] && { ok "$node has $want paths to $prefix"; return; }
+    sleep 2
+  done
+  bad "$node has $have paths to $prefix, expected $want"
+}
+
+lab_7_3() {
+  answers "the L2 service IP lands on node1" client http://10.10.0.200:8080/ '^node1 '
+  on node1 ip addr del 10.10.0.200/32 dev eth1
+  on node2 ip addr add 10.10.0.200/32 dev eth1
+  on node2 python3 /garp.py eth1 10.10.0.200
+  answers "after the gratuitous ARP, node2 answers" client http://10.10.0.200:8080/ '^node2 '
+
+  established router 3
+  ecmp_paths router 192.0.2.10/32 3
+  expect_ok "connections spread across nodes" client sh -c \
+    "for i in \$(seq 1 15); do curl -s -m2 http://192.0.2.10:8080/; done | cut -d' ' -f1 | sort -u | wc -l | grep -qE '^ *[23]\$'"
+  cfg node3 'router bgp 64501' 'address-family ipv4 unicast' 'no network 192.0.2.10/32'
+  ecmp_paths router 192.0.2.10/32 2
+  expect_fail "node3 gets no more connections" client sh -c \
+    "for i in \$(seq 1 15); do curl -s -m2 http://192.0.2.10:8080/; done | grep -q '^node3 '"
+}
+
+# ------------------------------------------------------------
 # Run
 # ------------------------------------------------------------
 [[ 1.1 =~ $FILTER ]] && new_bridge bridge1
@@ -854,6 +939,9 @@ lab 6.2 phase6 lab6.2-qos.clab.yml lab6-2-qos lab_6_2
 lab 6.3 phase6 lab6.3-troubleshooting.clab.yml lab6-3-troubleshoot lab_6_3
 lab 6.4 phase6 lab6.4-advanced-eni.clab.yml lab6-4-adv-eni lab_6_4
 lab 6.5 phase6 lab6.5-resiliency.clab.yml lab6-5-resiliency lab_6_5
+lab 7.1 phase7 lab7.1-nat-instance.clab.yml lab7-1-nat-instance lab_7_1
+lab 7.2 phase7 lab7.2-multicast.clab.yml lab7-2-multicast lab_7_2
+lab 7.3 phase7 lab7.3-metallb.clab.yml lab7-3-metallb lab_7_3
 
 echo
 echo "Passed: $PASS  Failed: $FAIL"

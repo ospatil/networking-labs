@@ -1,0 +1,154 @@
+# Lab 7.2: IP Multicast
+#
+# One sender, several receivers, and each packet sent once. Receivers join group
+# 239.1.1.1 with IGMP, the routers build a delivery tree with PIM (Protocol Independent
+# Multicast), and the switch uses IGMP snooping to send the stream only to members.
+#
+#   [sender] ── [r1] ──────── [r2] ── [sw] ─┬─ [rcv1]       10.2.0.11
+#   10.1.0.10   RP 10.255.0.1              ├─ [rcv2]       10.2.0.12
+#                                          └─ [bystander]  10.2.0.13 (never joins)
+#
+#   Sender subnet 10.1.0.0/24, r1-r2 link 10.0.12.0/30, receiver subnet 10.2.0.0/24.
+#   r1 is also the rendezvous point (RP), on its loopback 10.255.0.1.
+#
+# Deploy: sudo containerlab deploy -t lab7.2-multicast.clab.yml
+
+name: lab7-2-multicast
+
+topology:
+  nodes:
+    sender:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - scripts/mcast.py:/mcast.py
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.1.0.10/24 dev eth1
+        - ip route replace default via 10.1.0.1
+
+    r1:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - mcast-configs/r1.conf:/etc/frr/frr.conf
+        - mcast-configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.1.0.1/24 dev eth1      # sender's subnet
+        - ip addr add 10.0.12.1/30 dev eth2     # link to r2
+        - ip addr add 10.255.0.1/32 dev lo      # RP address
+        - ip route add 10.2.0.0/24 via 10.0.12.2
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.conf.all.rp_filter=0
+
+    r2:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - mcast-configs/r2.conf:/etc/frr/frr.conf
+        - mcast-configs/daemons:/etc/frr/daemons
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.0.12.2/30 dev eth1     # link to r1
+        - ip addr add 10.2.0.1/24 dev eth2      # receivers' subnet
+        # Unicast routes back to the sender and the RP. PIM uses them for its RPF check.
+        - ip route add 10.1.0.0/24 via 10.0.12.1
+        - ip route add 10.255.0.1/32 via 10.0.12.1
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.ipv4.conf.all.rp_filter=0
+
+    # A Linux bridge with IGMP snooping on, which is the default
+    sw:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link add name br0 type bridge mcast_snooping 1
+        - ip link set br0 up
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - ip link set eth4 master br0
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip link set eth4 up
+
+    rcv1:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - scripts/mcast.py:/mcast.py
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.2.0.11/24 dev eth1
+        - ip route replace default via 10.2.0.1
+
+    rcv2:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      binds:
+        - scripts/mcast.py:/mcast.py
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.2.0.12/24 dev eth1
+        - ip route replace default via 10.2.0.1
+
+    bystander:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.2.0.13/24 dev eth1
+        - ip route replace default via 10.2.0.1
+
+  links:
+    - endpoints: ["sender:eth1", "r1:eth1"]
+    - endpoints: ["r1:eth2", "r2:eth1"]
+    - endpoints: ["r2:eth2", "sw:eth1"]
+    - endpoints: ["rcv1:eth1", "sw:eth2"]
+    - endpoints: ["rcv2:eth1", "sw:eth3"]
+    - endpoints: ["bystander:eth1", "sw:eth4"]
+
+# -------------------------------------------------------------
+# EXERCISES
+# -------------------------------------------------------------
+# 1. r1 and r2 are PIM neighbours:
+#      docker exec -it clab-lab7-2-multicast-r2 vtysh -c "show ip pim neighbor"
+#
+# 2. In a second terminal, join group 239.1.1.1 on rcv1. Leave it running:
+#      docker exec -it clab-lab7-2-multicast-rcv1 python3 /mcast.py recv 239.1.1.1 5000 10.2.0.11
+#
+# 3. r2 learned the member from rcv1's IGMP report, and joined the group towards the RP:
+#      docker exec -it clab-lab7-2-multicast-r2 vtysh -c "show ip igmp groups"
+#      docker exec -it clab-lab7-2-multicast-r1 vtysh -c "show ip pim join"
+#
+# 4. In a third terminal, start the sender. rcv1 prints one packet a second:
+#      docker exec -it clab-lab7-2-multicast-sender python3 /mcast.py send 239.1.1.1 5000
+#
+# 5. Each router now holds forwarding state for the source and group, written (S,G):
+#      docker exec -it clab-lab7-2-multicast-r1 vtysh -c "show ip mroute"
+#      docker exec -it clab-lab7-2-multicast-r2 vtysh -c "show ip mroute"
+#
+# EXPERIMENT A: IGMP snooping
+# 6. sw knows which port has a member, and sends the stream only there:
+#      docker exec clab-lab7-2-multicast-sw bridge mdb show
+#      docker exec clab-lab7-2-multicast-bystander timeout 5 tcpdump -n -i eth1 udp port 5000
+#    bystander sees nothing.
+#
+# 7. Turn snooping off. sw floods the stream to every port, like a broadcast:
+#      docker exec clab-lab7-2-multicast-sw ip link set br0 type bridge mcast_snooping 0
+#      docker exec clab-lab7-2-multicast-bystander timeout 5 tcpdump -n -i eth1 udp port 5000
+#      docker exec clab-lab7-2-multicast-sw ip link set br0 type bridge mcast_snooping 1
+#
+# EXPERIMENT B: the last member leaves
+# 8. Stop the receiver on rcv1 with Ctrl-C. The kernel reports that rcv1 left, r2 removes
+#    the group, and r2 prunes the tree. Within a few seconds, the stream stops crossing
+#    the r1-r2 link:
+#      docker exec -it clab-lab7-2-multicast-r2 vtysh -c "show ip igmp groups"
+#      docker exec clab-lab7-2-multicast-r1 timeout 5 tcpdump -n -i eth2 udp port 5000
