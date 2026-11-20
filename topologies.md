@@ -17,28 +17,14 @@
 
 Two hosts connected via a Linux bridge acting as a simple switch. Create the bridge on the VM host before deploying.
 
-```mermaid
-graph LR
-    host1["host1"]
-    bridge1(["bridge1 🔀"])
-    host2["host2"]
-
-    host1 --- bridge1 --- host2
-```
+![Lab 1.1: two hosts on a Linux bridge, and the ARP exchange that comes before the first ping](diagrams/lab1.1-first-topology.svg)
 
 ### Lab 1.2 — L2 Connectivity
 > 📋 [Learning objectives](learning-plan.md#lab-12-layer-2-connectivity) · 📖 [Commands](README.md#lab-12--l2-connectivity)
 
 Three hosts on a shared Linux bridge. Explore MAC learning, ARP, and broadcast domains. Create the bridge on the VM host before deploying.
 
-```mermaid
-graph TD
-    sw1(["sw1\nLinux Bridge"])
-
-    host1["host1\n10.0.0.1/24"] --- sw1
-    host2["host2\n10.0.0.2/24"] --- sw1
-    host3["host3\n10.0.0.3/24"] --- sw1
-```
+![Lab 1.2: three hosts on one bridge, an ARP request flooded to all and the reply sent to host1 only](diagrams/lab1.2-l2-connectivity.svg)
 
 ---
 
@@ -49,51 +35,14 @@ graph TD
 
 Two VLANs on a single VLAN-aware bridge. Intra-VLAN traffic is permitted; inter-VLAN is blocked.
 
-```mermaid
-graph TD
-    sw1(["sw1\nVLAN-aware bridge"])
-
-    subgraph VLAN10["VLAN 10 — 10.10.0.0/24"]
-        sales1["sales1\n10.10.0.1"]
-        sales2["sales2\n10.10.0.2"]
-    end
-
-    subgraph VLAN20["VLAN 20 — 10.20.0.0/24"]
-        eng1["eng1\n10.20.0.1"]
-        eng2["eng2\n10.20.0.2"]
-    end
-
-    sales1 --- sw1
-    sales2 --- sw1
-    eng1   --- sw1
-    eng2   --- sw1
-```
+![Lab 2.1: one VLAN-aware switch with sales in VLAN 10 and eng in VLAN 20, two separate broadcast domains](diagrams/lab2.1-vlans.svg)
 
 ### Lab 2.2 — VLAN Trunking (802.1Q)
 > 📋 [Learning objectives](learning-plan.md#lab-22-vlan-trunking-8021q) · 📖 [Commands](README.md#lab-22--vlan-trunking)
 
 VLANs 10 and 20 span two switches via a tagged 802.1Q trunk link.
 
-```mermaid
-graph LR
-    subgraph SW1["Switch 1"]
-        hsv10["host-sw1-v10\n10.10.0.11  VLAN 10"]
-        hsv20["host-sw1-v20\n10.20.0.11  VLAN 20"]
-        sw1(["sw1"])
-        hsv10 --- sw1
-        hsv20 --- sw1
-    end
-
-    subgraph SW2["Switch 2"]
-        sw2(["sw2"])
-        hev10["host-sw2-v10\n10.10.0.22  VLAN 10"]
-        hev20["host-sw2-v20\n10.20.0.22  VLAN 20"]
-        sw2 --- hev10
-        sw2 --- hev20
-    end
-
-    sw1 ---|"802.1Q trunk\nVLAN 10 + 20"| sw2
-```
+![Lab 2.2: two switches joined by an 802.1Q trunk, and a VLAN 10 frame tagged on the trunk and untagged at each end](diagrams/lab2.2-trunking.svg)
 
 ---
 
@@ -104,48 +53,14 @@ graph LR
 
 A single FRR router uses 802.1Q subinterfaces to route between VLANs via a trunk uplink from the switch.
 
-```mermaid
-graph LR
-    subgraph VLAN10["VLAN 10 — 10.10.0.0/24"]
-        hv10["host-v10\n10.10.0.1\ngw 10.10.0.254"]
-    end
-
-    subgraph VLAN20["VLAN 20 — 10.20.0.0/24"]
-        hv20["host-v20\n10.20.0.1\ngw 10.20.0.254"]
-    end
-
-    sw1(["sw1\nL2 switch"])
-    r1["router1\neth1.10 → 10.10.0.254\neth1.20 → 10.20.0.254"]
-
-    hv10 --- sw1
-    hv20 --- sw1
-    sw1 ---|"802.1Q trunk\nVLAN 10 + 20"| r1
-```
+![Lab 3.1: router on a stick, with a packet between VLANs going up the trunk and back down it](diagrams/lab3.1-intervlan.svg)
 
 ### Lab 3.2 — Layer 3 Switch (SVIs)
 > 📋 [Learning objectives](learning-plan.md#lab-32-layer-3-switch-svi) · 📖 [Commands](README.md#lab-32--layer-3-switch-svis)
 
 Routing happens inside the switch itself via Switched Virtual Interfaces — no external router needed.
 
-```mermaid
-graph TD
-    l3sw["l3switch\nSVI br0.10 → 10.10.0.254\nSVI br0.20 → 10.20.0.254"]
-
-    subgraph VLAN10["VLAN 10"]
-        hv10a["host-v10-a\n10.10.0.1"]
-        hv10b["host-v10-b\n10.10.0.2"]
-    end
-
-    subgraph VLAN20["VLAN 20"]
-        hv20a["host-v20-a\n10.20.0.1"]
-        hv20b["host-v20-b\n10.20.0.2"]
-    end
-
-    hv10a --- l3sw
-    hv10b --- l3sw
-    hv20a --- l3sw
-    hv20b --- l3sw
-```
+![Lab 3.2: SVIs route between VLANs inside the switch, compared with lab 3.1](diagrams/lab3.2-svi.svg)
 
 ### Lab 3.3 — ENI Simulation
 > 📋 [Learning objectives](learning-plan.md#lab-33-virtual-network-interfaces-eni-concepts) · 📖 [Commands](README.md#lab-33--eni-simulation)
@@ -163,13 +78,7 @@ Demonstrates multi-homing, floating IPs, and moving an interface between network
 
 Two routers in separate autonomous systems exchange prefixes over an eBGP session.
 
-```mermaid
-graph LR
-    ra["router-a\nAS 65001\nlo: 192.168.1.1/24\nlink: 10.0.0.1/30"]
-    rb["router-b\nAS 65002\nlo: 172.16.0.1/24\nlink: 10.0.0.2/30"]
-
-    ra <-->|"eBGP"| rb
-```
+![Lab 4.1: one eBGP session between AS 65001 and AS 65002, its states, and two ways to break it](diagrams/lab4.1-bgp-basic.svg)
 
 ### Lab 4.2 — BGP Attributes & Path Selection
 > 📋 [Learning objectives](learning-plan.md#lab-42-bgp-attributes--path-selection) · 📖 [Commands](README.md#lab-42--bgp-attributes--path-selection)

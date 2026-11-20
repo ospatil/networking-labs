@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 278" width="752" height="278" role="img" aria-label="Lab 1.1 first topology. host1 192.168.1.1/24 and host2 192.168.1.2/24 connect through bridge1, a Linux bridge you create on the VM host before deploying. A first ping from host1 sends an ARP request to everyone, gets an ARP reply from host2, then the ICMP echo and echo reply follow.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="278" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">TWO HOSTS ON A LINUX BRIDGE</text>
+    <rect class="box" x="0" y="20" width="180" height="48" rx="4"/>
+    <text x="90" y="40">host1</text>
+    <text class="lbl" x="90" y="56">eth1 192.168.1.1/24</text>
+    <rect class="fill-hot" x="270" y="20" width="180" height="48" rx="4"/>
+    <text x="360" y="40">bridge1</text>
+    <text class="lbl hot-t" x="360" y="56">on the VM host</text>
+    <rect class="box" x="540" y="20" width="180" height="48" rx="4"/>
+    <text x="630" y="40">host2</text>
+    <text class="lbl" x="630" y="56">eth1 192.168.1.2/24</text>
+    <line class="ln" x1="180" y1="44" x2="270" y2="44"/>
+    <line class="ln" x1="450" y1="44" x2="540" y2="44"/>
+    <text class="lbl" x="225" y="36">eth1</text>
+    <text class="lbl" x="495" y="36">eth2</text>
+    <text class="lbl" x="360" y="88">create it first: ip link add bridge1 type bridge</text>
+    <text class="zt" x="0" y="120">THE FIRST PING · ARP COMES BEFORE ICMP</text>
+    <text x="90" y="140">host1</text>
+    <text x="630" y="140">host2</text>
+    <line class="ln dash" x1="90" y1="148" x2="90" y2="246"/>
+    <line class="ln dash" x1="630" y1="148" x2="630" y2="246"/>
+    <line class="hot" x1="90" y1="168" x2="628" y2="168" marker-end="url(#ah-hot)"/>
+    <text class="lbl hot-t" x="360" y="163">ARP: who has 192.168.1.2? · broadcast</text>
+    <line class="hot" x1="630" y1="192" x2="92" y2="192" marker-end="url(#ah-hot)"/>
+    <text class="lbl hot-t" x="360" y="187">ARP: 192.168.1.2 is at host2&#x27;s MAC · unicast</text>
+    <line class="ln" x1="90" y1="216" x2="628" y2="216" marker-end="url(#ah)"/>
+    <text class="lbl" x="360" y="211">ICMP echo request</text>
+    <line class="ln" x1="630" y1="240" x2="92" y2="240" marker-end="url(#ah)"/>
+    <text class="lbl" x="360" y="235">ICMP echo reply</text>
+  </g>
+</svg>

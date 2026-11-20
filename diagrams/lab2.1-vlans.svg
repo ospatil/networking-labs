@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 284" width="752" height="284" role="img" aria-label="Lab 2.1 basic VLANs. sw1 is a VLAN-aware bridge, br0. Ports eth1 and eth2 are access ports in VLAN 10 for sales1 10.10.0.1 and sales2 10.10.0.2, and eth3 and eth4 are in VLAN 20 for eng1 10.20.0.1 and eng2 10.20.0.2. ARP from sales1 reaches sales2 but never eng1, and sales1 cannot reach eng1 because there is no router.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="284" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">ONE SWITCH, TWO VLANS, TWO BROADCAST DOMAINS</text>
+    <rect class="zone" x="0" y="20" width="350" height="92" rx="6"/>
+    <text class="lbl s hot-t" x="10" y="38">VLAN 10 · 10.10.0.0/24</text>
+    <rect class="zone" x="370" y="20" width="350" height="92" rx="6"/>
+    <text class="lbl s" x="380" y="38">VLAN 20 · 10.20.0.0/24</text>
+    <rect class="fill-hot" x="15" y="50" width="150" height="48" rx="4"/>
+    <text x="90" y="70">sales1</text>
+    <text class="lbl hot-t" x="90" y="86">10.10.0.1</text>
+    <line class="hot" x1="90" y1="98" x2="90" y2="150"/>
+    <text class="lbl s" x="96" y="132">eth1 · access</text>
+    <rect class="fill-hot" x="185" y="50" width="150" height="48" rx="4"/>
+    <text x="260" y="70">sales2</text>
+    <text class="lbl hot-t" x="260" y="86">10.10.0.2</text>
+    <line class="hot" x1="260" y1="98" x2="260" y2="150"/>
+    <text class="lbl s" x="266" y="132">eth2 · access</text>
+    <rect class="box" x="385" y="50" width="150" height="48" rx="4"/>
+    <text x="460" y="70">eng1</text>
+    <text class="lbl" x="460" y="86">10.20.0.1</text>
+    <line class="ln" x1="460" y1="98" x2="460" y2="150"/>
+    <text class="lbl s" x="466" y="132">eth3 · access</text>
+    <rect class="box" x="555" y="50" width="150" height="48" rx="4"/>
+    <text x="630" y="70">eng2</text>
+    <text class="lbl" x="630" y="86">10.20.0.2</text>
+    <line class="ln" x1="630" y1="98" x2="630" y2="150"/>
+    <text class="lbl s" x="636" y="132">eth4 · access</text>
+    <rect class="box" x="0" y="150" width="720" height="40" rx="4"/>
+    <text x="360" y="174">sw1 · br0 with vlan_filtering · eth1, eth2 in VLAN 10 · eth3, eth4 in VLAN 20</text>
+    <text class="zt" x="0" y="222">WHAT YOU&#x27;LL SEE</text>
+    <text class="lbl s" x="0" y="244">ARP from sales1 reaches sales2, never eng1. sales1 → eng1 fails: crossing VLANs needs a router (lab 3.1).</text>
+  </g>
+</svg>

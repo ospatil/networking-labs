@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 356" width="752" height="356" role="img" aria-label="Lab 3.2 layer 3 switch. l3switch has a VLAN-aware bridge br0 with access ports: eth1 and eth2 in VLAN 10 for host-v10-a 10.10.0.1 and host-v10-b 10.10.0.2, eth3 and eth4 in VLAN 20 for host-v20-a 10.20.0.1 and host-v20-b 10.20.0.2. SVIs br0.10 at 10.10.0.254 and br0.20 at 10.20.0.254 route between VLANs inside the switch. Compared with lab 3.1, routing moves into the switch and nothing crosses a trunk; traceroute still shows two hops. The VPC router is like an SVI at the subnet&#x27;s base address plus one.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="356" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">ROUTING MOVES INTO THE SWITCH</text>
+    <rect class="zone" x="0" y="20" width="350" height="76" rx="6"/>
+    <text class="lbl s" x="10" y="36">VLAN 10</text>
+    <rect class="zone" x="370" y="20" width="350" height="76" rx="6"/>
+    <text class="lbl s" x="380" y="36">VLAN 20</text>
+    <rect class="box" x="15" y="42" width="150" height="44" rx="4"/>
+    <text x="90" y="60">host-v10-a</text>
+    <text class="lbl" x="90" y="76">10.10.0.1</text>
+    <line class="hot" x1="90" y1="86" x2="90" y2="130"/>
+    <text class="lbl s" x="96" y="116">eth1</text>
+    <rect class="box" x="185" y="42" width="150" height="44" rx="4"/>
+    <text x="260" y="60">host-v10-b</text>
+    <text class="lbl" x="260" y="76">10.10.0.2</text>
+    <line class="ln" x1="260" y1="86" x2="260" y2="130"/>
+    <text class="lbl s" x="266" y="116">eth2</text>
+    <rect class="box" x="385" y="42" width="150" height="44" rx="4"/>
+    <text x="460" y="60">host-v20-a</text>
+    <text class="lbl" x="460" y="76">10.20.0.1</text>
+    <line class="hot" x1="460" y1="86" x2="460" y2="130"/>
+    <text class="lbl s" x="466" y="116">eth3</text>
+    <rect class="box" x="555" y="42" width="150" height="44" rx="4"/>
+    <text x="630" y="60">host-v20-b</text>
+    <text class="lbl" x="630" y="76">10.20.0.2</text>
+    <line class="ln" x1="630" y1="86" x2="630" y2="130"/>
+    <text class="lbl s" x="636" y="116">eth4</text>
+    <rect class="box" x="0" y="130" width="720" height="100" rx="4"/>
+    <text x="360" y="150">l3switch · br0 with vlan_filtering</text>
+    <rect class="fill-hot" x="60" y="164" width="260" height="48" rx="4"/>
+    <text x="190" y="184">SVI br0.10</text>
+    <text class="lbl hot-t" x="190" y="200">10.10.0.254 · gateway for VLAN 10</text>
+    <rect class="fill-hot" x="400" y="164" width="260" height="48" rx="4"/>
+    <text x="530" y="184">SVI br0.20</text>
+    <text class="lbl hot-t" x="530" y="200">10.20.0.254 · gateway for VLAN 20</text>
+    <line class="hot" x1="320" y1="188" x2="398" y2="188" marker-end="url(#ah-hot)" marker-start="url(#ah-hot)"/>
+    <text class="lbl hot-t" x="360" y="180">routed</text>
+    <text class="zt" x="0" y="260">COMPARED WITH LAB 3.1</text>
+    <rect class="box" x="0" y="276" width="350" height="48" rx="4"/>
+    <text x="175" y="296">3.1 · router on a stick</text>
+    <text class="lbl" x="175" y="312">every routed packet crosses the trunk twice</text>
+    <rect class="fill-hot" x="370" y="276" width="350" height="48" rx="4"/>
+    <text x="545" y="296">3.2 · SVIs on the switch</text>
+    <text class="lbl hot-t" x="545" y="312">routed inside · traceroute still shows two hops</text>
+  </g>
+</svg>

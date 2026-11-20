@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 370" width="752" height="370" role="img" aria-label="Lab 1.2 layer 2 connectivity. host1 10.0.0.1, host2 10.0.0.2 and host3 10.0.0.3 connect to sw1, a Linux bridge on the VM host, on ports eth1 to eth3. When host1 pings host3, its ARP request is broadcast, so sw1 floods it to host2 and host3. The reply from host3 is unicast and goes to host1 only, because sw1 has learned host1&#x27;s MAC on eth1.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="370" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">THREE HOSTS, ONE BROADCAST DOMAIN</text>
+    <rect class="box" x="30" y="20" width="180" height="48" rx="4"/>
+    <text x="120" y="40">host1</text>
+    <text class="lbl" x="120" y="56">10.0.0.1/24</text>
+    <line class="ln" x1="120" y1="68" x2="120" y2="104"/>
+    <text class="lbl s" x="126" y="92">sw1 eth1</text>
+    <rect class="box" x="270" y="20" width="180" height="48" rx="4"/>
+    <text x="360" y="40">host2</text>
+    <text class="lbl" x="360" y="56">10.0.0.2/24</text>
+    <line class="ln" x1="360" y1="68" x2="360" y2="104"/>
+    <text class="lbl s" x="366" y="92">sw1 eth2</text>
+    <rect class="box" x="510" y="20" width="180" height="48" rx="4"/>
+    <text x="600" y="40">host3</text>
+    <text class="lbl" x="600" y="56">10.0.0.3/24</text>
+    <line class="ln" x1="600" y1="68" x2="600" y2="104"/>
+    <text class="lbl s" x="606" y="92">sw1 eth3</text>
+    <rect class="fill-hot" x="0" y="104" width="720" height="40" rx="4"/>
+    <text x="360" y="128">sw1 · Linux bridge on the VM host · bridge fdb show br sw1</text>
+    <text class="zt" x="0" y="180">REQUEST · BROADCAST, FLOODED TO ALL</text>
+    <rect class="fill-hot" x="120" y="236" width="110" height="40" rx="4"/>
+    <text x="175" y="260">sw1</text>
+    <rect class="box" x="0" y="236" width="90" height="40" rx="4"/>
+    <text x="45" y="260">host1</text>
+    <line class="hot" x1="90" y1="256" x2="118" y2="256" marker-end="url(#ah-hot)"/>
+    <rect class="box" x="260" y="196" width="90" height="40" rx="4"/>
+    <text x="305" y="220">host2</text>
+    <path class="hot" d="M230,256 H245 V216 H258" marker-end="url(#ah-hot)"/>
+    <rect class="box" x="260" y="276" width="90" height="40" rx="4"/>
+    <text x="305" y="300">host3</text>
+    <path class="hot" d="M230,256 H245 V296 H258" marker-end="url(#ah-hot)"/>
+    <text class="zt" x="370" y="180">REPLY · UNICAST, TO HOST1 ONLY</text>
+    <rect class="fill-hot" x="490" y="236" width="110" height="40" rx="4"/>
+    <text x="545" y="260">sw1</text>
+    <rect class="box" x="370" y="236" width="90" height="40" rx="4"/>
+    <text x="415" y="260">host1</text>
+    <line class="hot" x1="460" y1="256" x2="488" y2="256" marker-start="url(#ah-hot)"/>
+    <rect class="ghost" x="630" y="196" width="90" height="40" rx="4"/>
+    <text x="675" y="220">host2</text>
+    <path class="ln dash" d="M600,256 H615 V216 H628"/>
+    <rect class="box" x="630" y="276" width="90" height="40" rx="4"/>
+    <text x="675" y="300">host3</text>
+    <path class="hot" d="M600,256 H615 V296 H628" marker-start="url(#ah-hot)"/>
+    <text class="lbl s" x="0" y="334">host1 asks who has 10.0.0.3</text>
+    <text class="lbl s" x="370" y="334">sw1 learned host1&#x27;s MAC on eth1</text>
+  </g>
+</svg>

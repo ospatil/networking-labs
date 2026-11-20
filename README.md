@@ -17,7 +17,7 @@
 ## Current state and next action
 
 - The labs haven't been started.
-- Topology diagrams are hand-drawn SVGs in `diagrams/`, in the card style of the TIL repo's SA Pro study cards, for labs 3.3 and 4.2 onward. Labs 1.1–3.2 and 4.1 stay Mermaid because they're simple. When a lab changes, update its SVG by hand.
+- Every lab's topology diagram is a hand-drawn SVG in `diagrams/`, in the card style of the TIL repo's SA Pro study cards. When a lab changes, update its SVG by hand.
 - Next action: set up the environment below, then start Lab 1.1.
 
 ---
