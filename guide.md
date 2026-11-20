@@ -21,6 +21,8 @@ Networking splits the work of delivering a packet into layers. These labs use th
 
 - **Layer 1 (L1), physical:** moves bits over a cable. A hub works at this layer: it repeats every bit out of every port.
 - **Layer 2 (L2), data link:** moves frames between interfaces on one segment, by MAC address. A switch works at this layer.
+  - A frame is a packet wrapped in an Ethernet header, which carries a source MAC address and a destination MAC address.
+  - A segment is the set of interfaces that reach each other at Layer 2, with no router in between.
 - **Layer 3 (L3), network:** moves packets between segments, by IP address. A router works at this layer. Routing starts in Phase 3.
 
 Phase 1 shows how a host finds the MAC address for an IP address, and how a switch delivers frames by MAC address.
@@ -79,6 +81,9 @@ Phase 1 shows how a host finds the MAC address for an IP address, and how a swit
   - A unicast frame has one destination MAC address.
   - A broadcast frame is addressed to `ff:ff:ff:ff:ff:ff`, which means every interface on the segment.
 - **Flooding:** sending a frame out of every port except the one it arrived on. A switch floods every broadcast. It also floods a unicast frame whose destination MAC address isn't in its FDB yet.
+- **Half duplex and full duplex:** whether a link can carry traffic in both directions at the same time.
+  - On a half-duplex link, only one side can send at a time. Hubs, and the shared cables of early Ethernet, work this way.
+  - On a full-duplex link, each direction has its own path, so both sides send at once. Modern switch ports, and every link in these labs, are full duplex.
 - **Collision domain:** the set of interfaces whose frames can collide.
   - On a shared, half-duplex segment, only one interface can transmit at a time. If two transmit at once, both frames are damaged and have to be sent again.
   - A hub repeats every bit out of every port, so all of its hosts share one collision domain.
@@ -142,6 +147,39 @@ VLANs 10 and 20 span two switches via a tagged 802.1Q trunk link.
 
 ## Phase 3: Layer 3 Routing & ENI Concepts
 
+Phases 1 and 2 keep traffic inside one subnet. A router connects subnets. It receives a frame addressed to its own MAC address, reads the IP destination inside, and decides where the packet goes next.
+
+**Concepts**
+
+- **Route:** a prefix, and where to send packets for it: out of an interface, or to a next hop.
+- **Routing table:** the list of routes a router or host holds. `ip route` prints it on Linux, and `show ip route` prints it in FRR.
+- **Connected route:** a route the router creates for each subnet on its own interfaces. `r1` knows 10.1.0.0/24 because `eth1` has the address 10.1.0.1/24.
+- **Next hop:** the next router on the path, in a subnet the sending router is connected to. The router sends the frame to the next hop's MAC address, not to the final destination's.
+- **Longest prefix match:** when several routes match a destination, the route with the longest prefix wins, because it is the most specific. For 10.2.0.20, 10.2.0.0/24 beats 0.0.0.0/0.
+- **Default route and default gateway:** 0.0.0.0/0 matches every address, so it applies when nothing longer matches. On a host, the next hop of the default route is called the default gateway.
+- **Host route:** a /32 route, which matches exactly one address.
+- **TTL (time to live):** a counter in the IP header. Each router lowers it by one, and drops the packet when it reaches zero. A packet caught in a routing loop dies instead of circling forever. `traceroute` sends packets with TTL 1, then 2, then 3, and each router that drops one reports back, which reveals the path.
+- **IP forwarding:** Linux only routes between interfaces when `net.ipv4.ip_forward` is 1. Every router in these labs turns it on.
+
+**How a packet crosses two routers:** `host-a` at 10.1.0.10 sends to `host-b` at 10.2.0.20.
+
+1. `host-a` checks its routing table. 10.2.0.20 isn't in its own subnet, so the default route applies, with `r1` at 10.1.0.1 as the default gateway.
+2. `host-a` sends an ARP request for 10.1.0.1, and puts the packet in a frame addressed to `r1`'s MAC address.
+3. `r1` removes the Ethernet header and looks up 10.2.0.20. The longest match is 10.2.0.0/24, via 10.0.12.2.
+4. `r1` lowers the TTL, sends an ARP request for 10.0.12.2, and sends the packet in a new frame addressed to `r2`.
+5. `r2` finds 10.2.0.0/24 connected on `eth2`. It sends an ARP request for 10.2.0.20, and delivers the packet to `host-b`.
+
+![A packet crossing two routers: the Ethernet header changes on every link, the IP header stays the same apart from the TTL, and r1 picks the longest matching prefix from its routing table](diagrams/phase3-forwarding.svg)
+
+**The IP header stays the same end to end, and the Ethernet header changes on every link.**
+
+- A MAC address only means something on one segment, so every router writes a new Ethernet header.
+- The IP source and destination don't change, so `host-b` sees the packet as coming from 10.1.0.10. NAT is the exception, in [Lab 7.1](#lab-71-an-instance-in-two-subnets-that-routes-and-nats).
+- Each router only chooses the next hop. No router knows the whole path. So every router on the way needs a route to the destination, and every router on the way back needs a route to the source.
+
+**In AWS:** every VPC route table has a local route for the VPC's whole address range, so subnets in one VPC reach each other with no extra routes. The VPC router's address in each subnet is the subnet's base address plus one, such as 10.0.1.1 in 10.0.1.0/24.
+
+
 ### Lab 3.1: Inter-VLAN Routing (Router-on-a-Stick)
 > 📋 [Learning objectives](learning-plan.md#lab-31-inter-vlan-routing-router-on-a-stick) · 📖 [Commands](README.md#lab-31--inter-vlan-routing-router-on-a-stick)
 
@@ -166,6 +204,42 @@ Demonstrates multi-homing, floating IPs, and moving an interface between network
 ---
 
 ## Phase 4: BGP Fundamentals
+
+A routing table needs a route for every destination. On a small network, you can type the routes in. On a large network, or between organizations, routers have to tell each other what they can reach.
+
+**Concepts**
+
+- **Static route:** a route you configure by hand. It doesn't change when the network does, so a failed link keeps attracting traffic until someone removes the route.
+- **Dynamic routing protocol:** a protocol that routers use to exchange routes with their neighbours. Each router updates its routing table when the network changes.
+- **Administrative distance:** when two sources offer the same prefix, the router installs the route from the source with the lower distance. FRR's defaults are connected 0, static 1, eBGP 20, OSPF 110 and iBGP 200.
+- **AS (autonomous system):** a network under one organization's control, with one routing policy, identified by an AS number (ASN). ASNs from 64512 to 65534 are private, for use inside one organization. These labs use private ASNs, and so does AWS: its side of a Direct Connect or VPN session uses 64512 by default.
+- **IGP (interior gateway protocol):** a protocol for routes inside one AS. OSPF (Open Shortest Path First) is one. Every OSPF router learns the whole topology of its area, and computes the shortest path to each destination. [Lab 4.4](#lab-44-ospf-under-ibgp) uses OSPF.
+- **BGP (Border Gateway Protocol):** the protocol for routes between ASes, and the one the internet runs on.
+  - Two routers form a session: a TCP connection on port 179, between neighbours you configure by hand. BGP doesn't discover its neighbours.
+  - The routers exchange UPDATE messages. An UPDATE advertises prefixes the sender can reach, or withdraws prefixes it no longer can.
+  - Each advertised route carries attributes, such as the AS path and the next hop.
+  - Each router picks one best route per prefix from everything it has heard, and installs that route in its routing table.
+- **eBGP and iBGP:** eBGP runs between routers in different ASes. iBGP runs between routers in the same AS.
+- **AS path:** the list of ASes a route has crossed, newest first. A router rejects any path that contains its own AS, which prevents loops. A shorter AS path is usually preferred.
+- **Loopback interface:** a virtual interface that stays up whatever happens to the physical links. Routers use a loopback address as a stable identity, for example as BGP's router ID, or as the address iBGP sessions connect to.
+
+**How BGP spreads a route:** `router-a` owns 192.168.1.0/24.
+
+1. `router-a` advertises 192.168.1.0/24 to `router-b` in an UPDATE. The AS path is 65001, and the next hop is 10.0.12.1, `router-a`'s address on their shared link.
+2. `router-b` installs the route: to reach 192.168.1.0/24, forward to 10.0.12.1.
+3. `router-b` advertises the route on to `router-c`. It adds its own AS to the front, giving AS path 65002 65001, and sets the next hop to its own address, 10.0.23.1.
+4. If 192.168.1.0/24 goes away, `router-a` sends a withdrawal, and each router removes the route in turn.
+
+![Route sources feeding one routing table, and a BGP route crossing three ASes with the AS path growing and the next hop changing at each one](diagrams/phase4-routing.svg)
+
+**BGP carries reachability and policy, not distances.**
+
+- BGP has no measure of link speed or delay. Routers compare routes by attributes, such as local preference and AS path length.
+- Each AS sets those attributes to express its own policy. Most of Phase 4 and Phase 5 is about choosing them, and [Lab 4.2](#lab-42-bgp-attributes--path-selection) changes the best path by editing them.
+- A router only hears the routes its neighbours choose to advertise. Filtering what you advertise and what you accept protects a network from leaked routes, as [Lab 5.3](#lab-53-public-vif) shows.
+
+**In AWS:** Direct Connect and Site-to-Site VPN both use BGP between your router and AWS. Your routes reach your VPCs as BGP advertisements, and your VPCs' address ranges come back the same way.
+
 
 ### Lab 4.1: Basic eBGP Peering
 > 📋 [Learning objectives](learning-plan.md#lab-41-basic-bgp-peering) · 📖 [Commands](README.md#lab-41--basic-bgp-peering)
