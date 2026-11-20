@@ -1,0 +1,112 @@
+# Lab 3.4: Routing Across Two Routers
+#
+# The packet walk from the guide's Phase 3 intro, built for real. The routers start with
+# connected routes only, so nothing crosses until you add routes, in both directions.
+#
+#   [host-a] ──── [r1] ──────────── [r2] ──── [host-b]
+#   10.1.0.10    eth1 10.1.0.1     eth1 10.0.12.2    10.2.0.20
+#                eth2 10.0.12.1    eth2 10.2.0.1
+#
+#   host-a's subnet 10.1.0.0/24, r1-r2 link 10.0.12.0/30, host-b's subnet 10.2.0.0/24
+#
+# Deploy: sudo containerlab deploy -t lab3.4-two-routers.clab.yml
+
+name: lab3-4-two-routers
+
+topology:
+  nodes:
+    host-a:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.1.0.10/24 dev eth1
+        - ip route replace default via 10.1.0.1   # default gateway: r1
+
+    r1:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.1.0.1/24 dev eth1      # host-a's subnet
+        - ip addr add 10.0.12.1/30 dev eth2     # link to r2
+        - sysctl -w net.ipv4.ip_forward=1
+
+    r2:
+      kind: linux
+      image: networking-labs/frr:10.5.5
+      exec:
+        - ip route del default   # no accidental exit via the mgmt network
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 10.0.12.2/30 dev eth1     # link to r1
+        - ip addr add 10.2.0.1/24 dev eth2      # host-b's subnet
+        - sysctl -w net.ipv4.ip_forward=1
+
+    host-b:
+      kind: linux
+      image: networking-labs/host:0.10.0
+      exec:
+        - ip link set eth1 up
+        - ip addr add 10.2.0.20/24 dev eth1
+        - ip route replace default via 10.2.0.1   # default gateway: r2
+
+  links:
+    - endpoints: ["host-a:eth1", "r1:eth1"]
+    - endpoints: ["r1:eth2", "r2:eth1"]
+    - endpoints: ["r2:eth2", "host-b:eth1"]
+
+# -------------------------------------------------------------
+# EXERCISES
+# -------------------------------------------------------------
+# 1. The routers only know their connected subnets, so r1 has no route to 10.2.0.20:
+#      docker exec clab-lab3-4-two-routers-r1 ip route
+#      docker exec clab-lab3-4-two-routers-r1 ip route get 10.2.0.20
+#      docker exec clab-lab3-4-two-routers-host-a ping -c2 -W1 10.2.0.20      # fails
+#
+# 2. Add a route on r1 towards host-b's subnet. The request now arrives at host-b, but
+#    the ping still fails: r2 has no route back to 10.1.0.0/24, so it drops the reply.
+#      docker exec clab-lab3-4-two-routers-r1 ip route add 10.2.0.0/24 via 10.0.12.2
+#      docker exec clab-lab3-4-two-routers-host-b timeout 5 tcpdump -n -i eth1 icmp
+#      docker exec clab-lab3-4-two-routers-host-a ping -c2 -W1 10.2.0.20      # in another terminal
+#
+# 3. Add the return route on r2. The ping works:
+#      docker exec clab-lab3-4-two-routers-r2 ip route add 10.1.0.0/24 via 10.0.12.1
+#      docker exec clab-lab3-4-two-routers-host-a ping -c3 10.2.0.20
+#      docker exec clab-lab3-4-two-routers-host-a traceroute -n 10.2.0.20
+#
+# EXPERIMENT A: one packet, three frames
+# 4. Keep a ping running from host-a, and capture on each link in turn. -e prints the MAC
+#    addresses, and -v prints the TTL:
+#      docker exec clab-lab3-4-two-routers-host-a ping 10.2.0.20
+#      docker exec clab-lab3-4-two-routers-r1 timeout 3 tcpdump -e -v -n -i eth1 icmp
+#      docker exec clab-lab3-4-two-routers-r2 timeout 3 tcpdump -e -v -n -i eth1 icmp
+#      docker exec clab-lab3-4-two-routers-host-b timeout 3 tcpdump -e -v -n -i eth1 icmp
+#    The echo request keeps 10.1.0.10 > 10.2.0.20 throughout. Its TTL reads 64, then 63,
+#    then 62, and its MAC addresses are different on every link. Match them to each
+#    interface's MAC address:
+#      docker exec clab-lab3-4-two-routers-r2 ip link show eth2
+#
+# EXPERIMENT B: longest prefix match
+# 5. Add a more specific route on r1 that discards traffic for 10.2.0.16/28, which
+#    contains 10.2.0.20. The /24 route is still there, but the /28 is longer, so it wins:
+#      docker exec clab-lab3-4-two-routers-r1 ip route add blackhole 10.2.0.16/28
+#      docker exec clab-lab3-4-two-routers-host-a ping -c2 -W1 10.2.0.20      # fails
+#      docker exec clab-lab3-4-two-routers-r1 ip route del blackhole 10.2.0.16/28
+#
+# EXPERIMENT C: a default route
+# 6. Replace r1's /24 with a default route. Nothing longer matches 10.2.0.20, so the
+#    default applies and the ping still works:
+#      docker exec clab-lab3-4-two-routers-r1 ip route del 10.2.0.0/24
+#      docker exec clab-lab3-4-two-routers-r1 ip route add default via 10.0.12.2
+#      docker exec clab-lab3-4-two-routers-host-a ping -c2 10.2.0.20
+#
+# EXPERIMENT D: a routing loop, ended by the TTL
+# 7. Give r2 a default route back to r1. Now each router sends unknown destinations to
+#    the other. A packet for 10.9.9.9 bounces between them until its TTL reaches zero,
+#    and the router that drops it sends host-a an ICMP "time exceeded" message:
+#      docker exec clab-lab3-4-two-routers-r2 ip route add default via 10.0.12.1
+#      docker exec clab-lab3-4-two-routers-host-a traceroute -n -m 8 10.9.9.9
+#    The traceroute shows r1 and r2 alternating until it gives up.

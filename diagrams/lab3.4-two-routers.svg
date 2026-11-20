@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 406" width="752" height="406" role="img" aria-label="Lab 3.4 experiments. With a route only on r1, host-a&#x27;s request reaches host-b, but r2 has no route back to 10.1.0.0/24 and drops the reply. With a blackhole route for 10.2.0.16/28 on r1, 10.2.0.20 matches both the /24 and the /28, and the longer /28 wins, so the packet is dropped. With r1&#x27;s default route pointing at r2 and r2&#x27;s pointing at r1, a packet for 10.9.9.9 bounces between them, losing one TTL each hop, until r2 receives it with TTL 1, drops it, and sends host-a an ICMP time exceeded message.">
+  <style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .bdom { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+    .cdom { fill: none; stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-hot" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mk-bad" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="752" height="406" rx="6"/>
+  <g transform="translate(16,16)">
+    <text class="zt" x="0" y="4">A ROUTE IN ONE DIRECTION ISN&#x27;T ENOUGH</text>
+    <rect class="box" x="0" y="20" width="150" height="36" rx="4"/>
+    <text x="75" y="42">host-a</text>
+    <rect class="box" x="190" y="20" width="150" height="36" rx="4"/>
+    <text x="265" y="42">r1</text>
+    <rect class="box" x="380" y="20" width="150" height="36" rx="4"/>
+    <text x="455" y="42">r2</text>
+    <rect class="box" x="570" y="20" width="150" height="36" rx="4"/>
+    <text x="645" y="42">host-b</text>
+    <line class="hot" x1="150" y1="38" x2="188" y2="38" marker-end="url(#ah-hot)"/>
+    <line class="hot" x1="340" y1="38" x2="378" y2="38" marker-end="url(#ah-hot)"/>
+    <line class="hot" x1="530" y1="38" x2="568" y2="38" marker-end="url(#ah-hot)"/>
+    <text class="lbl hot-t" x="265" y="72">r1: 10.2.0.0/24 via 10.0.12.2</text>
+    <text class="lbl hot-t" x="645" y="72">request arrives</text>
+    <rect class="fill-bad" x="380" y="86" width="150" height="36" rx="4"/>
+    <text x="455" y="108">r2</text>
+    <rect class="box" x="570" y="86" width="150" height="36" rx="4"/>
+    <text x="645" y="108">host-b</text>
+    <line class="bad" x1="570" y1="104" x2="532" y2="104" marker-end="url(#ah-bad)"/>
+    <text class="lbl e bad-t" x="375" y="108">no route to 10.1.0.0/24: reply dropped</text>
+    <text class="zt" x="0" y="154">LONGEST PREFIX MATCH · 10.2.0.20 MATCHES BOTH, THE /28 WINS</text>
+    <rect class="box" x="0" y="170" width="220" height="30" rx="4"/>
+    <text x="110" y="189">10.2.0.0/24</text>
+    <rect class="box" x="226" y="170" width="200" height="30" rx="4"/>
+    <text x="326" y="189">via 10.0.12.2</text>
+    <rect class="fill-bad" x="0" y="206" width="220" height="30" rx="4"/>
+    <text x="110" y="225">10.2.0.16/28 (16 to 31)</text>
+    <rect class="fill-bad" x="226" y="206" width="200" height="30" rx="4"/>
+    <text x="326" y="225">blackhole</text>
+    <rect class="fill-bad" x="470" y="180" width="250" height="48" rx="4"/>
+    <text x="595" y="200">packet for 10.2.0.20</text>
+    <text class="lbl bad-t" x="595" y="216">the /28 is longer: dropped</text>
+    <line class="bad" x1="468" y1="221" x2="428" y2="221" marker-end="url(#ah-bad)"/>
+    <text class="zt" x="0" y="268">A ROUTING LOOP ENDS WHEN THE TTL RUNS OUT</text>
+    <rect class="box" x="0" y="284" width="150" height="48" rx="4"/>
+    <text x="75" y="304">host-a</text>
+    <text class="lbl" x="75" y="320">→ 10.9.9.9</text>
+    <rect class="box" x="240" y="284" width="150" height="48" rx="4"/>
+    <text x="315" y="304">r1</text>
+    <text class="lbl" x="315" y="320">default → r2</text>
+    <rect class="box" x="480" y="284" width="150" height="48" rx="4"/>
+    <text x="555" y="304">r2</text>
+    <text class="lbl" x="555" y="320">default → r1</text>
+    <line class="hot" x1="150" y1="308" x2="238" y2="308" marker-end="url(#ah-hot)"/>
+    <line class="bad" x1="390" y1="298" x2="478" y2="298" marker-end="url(#ah-bad)"/>
+    <line class="bad" x1="478" y1="318" x2="392" y2="318" marker-end="url(#ah-bad)"/>
+    <text class="lbl bad-t" x="435" y="290">TTL 63, 61, ... 1</text>
+    <text class="lbl bad-t" x="435" y="340">62, 60, ... 2</text>
+    <path class="hot dash" d="M555,332 V354 H75 V334" marker-end="url(#ah-hot)"/>
+    <text class="lbl hot-t" x="315" y="368">r2 gets TTL 1, drops the packet, and sends host-a ICMP time exceeded</text>
+  </g>
+</svg>

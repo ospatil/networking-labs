@@ -3,6 +3,7 @@
 # The containerlab bind mount handles this automatically.
 #
 zebra=yes
+staticd=yes
 bgpd=yes
 ospfd=no
 ospf6d=no

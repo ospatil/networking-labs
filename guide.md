@@ -161,6 +161,8 @@ Phases 1 and 2 keep traffic inside one subnet. A router connects subnets. It rec
 - **TTL (time to live):** a counter in the IP header. Each router lowers it by one, and drops the packet when it reaches zero. A packet caught in a routing loop dies instead of circling forever. `traceroute` sends packets with TTL 1, then 2, then 3, and each router that drops one reports back, which reveals the path.
 - **IP forwarding:** Linux only routes between interfaces when `net.ipv4.ip_forward` is 1. Every router in these labs turns it on.
 
+[Lab 3.4](#lab-34-routing-across-two-routers) builds the walk below for real.
+
 **How a packet crosses two routers:** `host-a` at 10.1.0.10 sends to `host-b` at 10.2.0.20.
 
 1. `host-a` checks its routing table. 10.2.0.20 isn't in its own subnet, so the default route applies, with `r1` at 10.1.0.1 as the default gateway.
@@ -201,6 +203,39 @@ Demonstrates multi-homing, floating IPs, and moving an interface between network
 
 ![Lab 3.3: instance-a has an ENI in each subnet, a floating IP moves with a gratuitous ARP, and a whole veth ENI moves between instances keeping its MAC](diagrams/lab3.3-eni.svg)
 
+### Lab 3.4: Routing Across Two Routers
+> 📋 [Learning objectives](learning-plan.md#lab-34-routing-across-two-routers) · 📖 [Commands](README.md#lab-34-routing-across-two-routers)
+
+**The idea:** a packet only reaches a subnet two routers away if every router on the way has a route to the destination. The reply only comes back if every router on the way back has a route to the source. This lab builds the packet walk from the [Phase 3 intro](#phase-3-layer-3-routing--eni-concepts), then breaks it on purpose.
+
+![Lab 3.4: a route in one direction gets the request through but loses the reply, a longer /28 blackhole route beats the /24, and a routing loop ends when the TTL runs out](diagrams/lab3.4-two-routers.svg)
+
+**Concepts**
+
+- **Static route:** a route you add by hand, here with `ip route add`. [Phase 4](#phase-4-bgp-fundamentals) covers routes that routers learn from each other.
+- **Blackhole route:** a route that discards every packet it matches. Adding one is a quick way to see which route a router picks.
+- **Explained in the Phase 3 intro:** routing tables, next hops, longest prefix match, default routes and TTL.
+
+**How it works:**
+
+1. At first, `r1` and `r2` only have connected routes. `r1` has no route to 10.2.0.0/24, so it drops `host-a`'s ping.
+2. A route on `r1` towards 10.2.0.0/24 gets the request to `host-b`. `host-b` replies to 10.1.0.10, but `r2` has no route to 10.1.0.0/24, so `r2` drops the reply.
+3. A route on `r2` back to 10.1.0.0/24 completes the path, and the ping works.
+4. Captures on each link show the same IP header, with TTL 64, then 63, then 62, inside a new Ethernet header each time.
+
+**A request that arrives proves nothing about the reply.**
+
+- In step 2, a capture on `host-b` shows the request arriving, and the ping still fails.
+- Each direction is routed separately, by different routers' tables. When a ping fails, check the return path as well as the forward path.
+
+**A routing loop ends when the TTL runs out.**
+
+- With each router's default route pointing at the other, a packet for an unknown address bounces between `r1` and `r2`.
+- Each router lowers the TTL by one. Starting from 64, the packet reaches `r2` with TTL 1, and `r2` drops it and sends `host-a` an ICMP time exceeded message.
+- `traceroute` shows the loop as `r1` and `r2` alternating.
+
+**In AWS:** a VPC route table holds the static routes you add, plus routes propagated from gateways. VPC peering needs a route in both VPCs' route tables. With a route on one side only, traffic fails exactly as in step 2.
+
 ---
 
 ## Phase 4: BGP Fundamentals
@@ -211,7 +246,7 @@ A routing table needs a route for every destination. On a small network, you can
 
 - **Static route:** a route you configure by hand. It doesn't change when the network does, so a failed link keeps attracting traffic until someone removes the route.
 - **Dynamic routing protocol:** a protocol that routers use to exchange routes with their neighbours. Each router updates its routing table when the network changes.
-- **Administrative distance:** when two sources offer the same prefix, the router installs the route from the source with the lower distance. FRR's defaults are connected 0, static 1, eBGP 20, OSPF 110 and iBGP 200.
+- **Administrative distance:** when two sources offer the same prefix, the router installs the route from the source with the lower distance. FRR's defaults are connected 0, static 1, eBGP 20, OSPF 110 and iBGP 200. [Lab 4.1](#lab-41-basic-ebgp-peering) puts a static route against a BGP route for the same prefix.
 - **AS (autonomous system):** a network under one organization's control, with one routing policy, identified by an AS number (ASN). ASNs from 64512 to 65534 are private, for use inside one organization. These labs use private ASNs, and so does AWS: its side of a Direct Connect or VPN session uses 64512 by default.
 - **IGP (interior gateway protocol):** a protocol for routes inside one AS. OSPF (Open Shortest Path First) is one. Every OSPF router learns the whole topology of its area, and computes the shortest path to each destination. [Lab 4.4](#lab-44-ospf-under-ibgp) uses OSPF.
 - **BGP (Border Gateway Protocol):** the protocol for routes between ASes, and the one the internet runs on.

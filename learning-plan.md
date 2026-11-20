@@ -94,6 +94,17 @@
 
 **AWS mapping:** This simulates Elastic Network Interfaces (ENIs) in EC2. A floating IP here maps to a secondary private IP, not an Elastic IP.
 
+### Lab 3.4: Routing Across Two Routers
+> 🗺 [Guide](guide.md#lab-34-routing-across-two-routers) · 📖 [Commands](README.md#lab-34-routing-across-two-routers)
+**Goal:** Route a packet across two routers with static routes, and break it in instructive ways
+- Add static routes, and see a ping fail until both directions have one
+- Capture on each link: the Ethernet header changes, the IP header stays, and the TTL drops
+- Override a route with a longer prefix
+- Replace a specific route with a default route
+- Build a routing loop and watch the TTL end it
+
+**Key concepts:** Static routes, return paths, longest prefix match, default routes, TTL
+
 ---
 
 ## Phase 4: BGP Fundamentals
@@ -106,8 +117,9 @@
 - Exchange simple prefixes
 - Verify BGP neighbor state
 - Examine BGP table and RIB
+- Compare a static route with the BGP route for the same prefix
 
-**Key concepts:** AS numbers, BGP neighbors, prefix advertisement, next-hop
+**Key concepts:** AS numbers, BGP neighbors, prefix advertisement, next-hop, administrative distance
 
 ### Lab 4.2: BGP Attributes & Path Selection
 > 🗺 [Guide](guide.md#lab-42-bgp-attributes--path-selection) · 📖 [Commands](README.md#lab-42--bgp-attributes--path-selection)

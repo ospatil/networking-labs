@@ -264,6 +264,46 @@ lab_3_3() {
 # ------------------------------------------------------------
 # Phase 4
 # ------------------------------------------------------------
+# ttl_at <desc> <node> <iface> <ttl>: an echo request from host-a to host-b arrives with this TTL.
+ttl_at() {
+  local desc=$1 node=$2 iface=$3 want=$4 file
+  file=$(mktemp)
+  on "$node" timeout 6 tcpdump -c1 -v -n -i "$iface" 'icmp[icmptype] == icmp-echo' >"$file" 2>/dev/null &
+  sleep 1
+  on host-a ping -c2 10.2.0.20 >/dev/null 2>&1
+  wait
+  if grep -q "ttl $want," "$file"; then ok "$desc"; else bad "$desc"; sed 's/^/        /' "$file"; fi
+  rm -f "$file"
+}
+
+lab_3_4() {
+  unreachable host-a 10.2.0.20
+  on r1 ip route add 10.2.0.0/24 via 10.0.12.2
+  captures "with one route, the request reaches host-b" host-b eth1 'icmp[icmptype] == icmp-echo' 'echo request' host-a ping -c2 -W1 10.2.0.20
+  unreachable host-a 10.2.0.20
+  on r2 ip route add 10.1.0.0/24 via 10.0.12.1
+  reach host-a 10.2.0.20
+  hop_count host-a 3 10.2.0.20
+
+  ttl_at "TTL 64 on host-a's link" r1 eth1 64
+  ttl_at "TTL 63 between the routers" r2 eth1 63
+  ttl_at "TTL 62 at host-b" host-b eth1 62
+  mac=$(on r2 cat /sys/class/net/eth2/address)
+  captures "host-b's frames come from r2's MAC address" host-b eth1 'icmp[icmptype] == icmp-echo' "$mac" host-a ping -c2 10.2.0.20
+
+  on r1 ip route add blackhole 10.2.0.16/28
+  unreachable host-a 10.2.0.20
+  on r1 ip route del blackhole 10.2.0.16/28
+  reach host-a 10.2.0.20
+
+  on r1 ip route del 10.2.0.0/24
+  on r1 ip route add default via 10.0.12.2
+  reach host-a 10.2.0.20
+
+  on r2 ip route add default via 10.0.12.1
+  captures "a routing loop ends in ICMP time exceeded" host-a eth1 'icmp[icmptype] == icmp-timxceed' 'time exceeded' host-a ping -c2 -W1 10.9.9.9
+}
+
 lab_4_1() {
   lacks "vtysh starts without config warnings" router-a 'show version' "processing failure|Can't open"
   established router-a 1
@@ -283,6 +323,13 @@ lab_4_1() {
   established router-a 0
   cfg router-a 'router bgp 65001' 'neighbor 10.0.0.2 remote-as 65002'
   established router-a 1
+
+  cfg router-a 'ip route 172.16.0.0/24 blackhole'
+  shows "a static route beats eBGP for the same prefix" router-a 'show ip route 172.16.0.0/24' 'Known via "static", distance 1.*best'
+  unreachable router-a 172.16.0.1 -I 192.168.1.1
+  cfg router-a 'no ip route 172.16.0.0/24 blackhole'
+  shows "without it, the BGP route is selected again" router-a 'show ip route 172.16.0.0/24' 'Known via "bgp", distance 20.*best'
+  reach router-a 172.16.0.1 -I 192.168.1.1
 }
 lab_4_2() {
   established router-c 2
@@ -916,6 +963,7 @@ lab 2.2 phase2 lab2.2-trunking.clab.yml lab2-2-trunking lab_2_2
 lab 3.1 phase3 lab3.1-intervlan.clab.yml lab3-1-intervlan lab_3_1
 lab 3.2 phase3 lab3.2-svi.clab.yml lab3-2-svi lab_3_2
 lab 3.3 phase3 lab3.3-eni.clab.yml lab3-3-eni lab_3_3
+lab 3.4 phase3 lab3.4-two-routers.clab.yml lab3-4-two-routers lab_3_4
 lab 4.1 phase4 lab4.1-bgp-basic.clab.yml lab4-1-bgp-basic lab_4_1
 lab 4.2 phase4 lab4.2-bgp-attributes.clab.yml lab4-2-bgp-attributes lab_4_2
 lab 4.2 phase4 lab4.2-bgp-attributes.clab.yml lab4-2-bgp-attributes lab_4_2_med

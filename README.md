@@ -19,8 +19,9 @@
 - The labs haven't been started.
 - Every lab's topology diagram is a hand-drawn SVG in `diagrams/`, in the card style of the TIL repo's SA Pro study cards. When a lab changes, update its SVG by hand.
 - `guide.md` is gaining a concise explanation for each lab: the idea, concepts (each explained once, where it first appears), how it works, a bold lead stating what's counterintuitive, an AWS line, and optional detail in a collapsed section. Phase 1, the Phase 3 and Phase 4 intros (how routers forward packets and learn routes), Lab 5.8 and Phase 7 are done. The rest follows one phase per commit, written to the TIL repo's `AGENTS.md` writing rules, with AWS claims checked against AWS docs.
+- Lab 3.4 (routing across two routers) and a new Lab 4.1 exercise on administrative distance are also committed but untested. `phase4/daemons` now sets `staticd=yes` for that exercise.
 - Phase 7 (labs 7.1 NAT instance, 7.2 multicast, 7.3 MetalLB modes) is committed with docs, diagrams and `tests/verify-labs.sh` checks, but has never been deployed. On 2026-11-20, Multipass couldn't reach the `clab` VM ("ssh connection failed: No route to host"), although the VM answered ping and SSH from the user session. Restarting `multipassd` didn't help, and a Mac reboot is pending. The FRR `router pim` syntax in `phase7/mcast-configs/` is the least certain part.
-- Next action: after the reboot, confirm `multipass exec clab -- true` works, copy the repo into the VM as `~/networking-labs-dev`, run `tests/verify-labs.sh '^7\.'`, and fix what fails. Then continue the guide explanations with Phase 2, and start Lab 1.1 when the labs come off hold.
+- Next action: after the reboot, confirm `multipass exec clab -- true` works, copy the repo into the VM as `~/networking-labs-dev`, run `tests/verify-labs.sh '^(3\.4|4\.1|7\.)'`, and fix what fails. Then continue the guide explanations with Phase 2, and start Lab 1.1 when the labs come off hold.
 
 ---
 
@@ -169,7 +170,8 @@ networking-labs/
 ├── phase3/                     ← Layer 3 Routing & ENI Concepts
 │   ├── lab3.1-intervlan.clab.yml
 │   ├── lab3.2-svi.clab.yml
-│   └── lab3.3-eni.clab.yml
+│   ├── lab3.3-eni.clab.yml
+│   └── lab3.4-two-routers.clab.yml
 │
 ├── phase4/                     ← BGP Fundamentals
 │   ├── lab4.1-bgp-basic.clab.yml
@@ -415,6 +417,32 @@ sudo docker exec clab-lab3-3-eni-client ping -c3 172.16.1.50
 Gratuitous ARP is a Linux detail: a VPC has no ARP flooding, and the VPC network itself maps IPs to ENIs.
 
 **Key exercise:** Move a whole interface between instances, so the MAC address travels with it. The steps are in the exercises at the end of `lab3.3-eni.clab.yml`.
+
+#### Lab 3.4: Routing Across Two Routers
+> 📋 [Learning objectives](learning-plan.md#lab-34-routing-across-two-routers) · 🗺 [Guide](guide.md#lab-34-routing-across-two-routers)
+
+The routers start with connected routes only, so you add every route by hand.
+
+```bash
+sudo containerlab deploy -t lab3.4-two-routers.clab.yml
+```
+
+**Key exercise: routes in both directions.** With a route on `r1` only, the request reaches `host-b` and the reply is lost. The return route on `r2` fixes it:
+
+```bash
+sudo docker exec clab-lab3-4-two-routers-r1 ip route add 10.2.0.0/24 via 10.0.12.2
+sudo docker exec clab-lab3-4-two-routers-host-a ping -c2 -W1 10.2.0.20      # fails
+sudo docker exec clab-lab3-4-two-routers-r2 ip route add 10.1.0.0/24 via 10.0.12.1
+sudo docker exec clab-lab3-4-two-routers-host-a ping -c3 10.2.0.20
+```
+
+**Key exercise: one packet, three frames.** Keep a ping running, and capture on each link. The TTL reads 64, 63 and 62, and the MAC addresses change on every link:
+
+```bash
+sudo docker exec clab-lab3-4-two-routers-r2 timeout 3 tcpdump -e -v -n -i eth1 icmp
+```
+
+**More experiments:** longest prefix match, a default route, and a routing loop that the TTL ends are in the exercises at the end of `lab3.4-two-routers.clab.yml`.
 
 ---
 

@@ -75,3 +75,18 @@ topology:
 #      end
 #      clear bgp ipv4 unicast 10.0.0.2 soft
 #      show bgp summary      ! State/PfxRcd and PfxSnt show (Policy)
+#
+# 8. Administrative distance: two sources, one prefix. router-a already has
+#    172.16.0.0/24 from BGP. Add a static route for the same prefix that discards
+#    the traffic. Static routes have distance 1 and eBGP routes 20, so the static
+#    route wins and the ping fails:
+#      docker exec -it clab-lab4-1-bgp-basic-router-a vtysh
+#      conf t
+#      ip route 172.16.0.0/24 blackhole
+#      end
+#      show ip route 172.16.0.0/24     ! the static route is selected, BGP is not
+#      docker exec clab-lab4-1-bgp-basic-router-a ping -c2 -W1 -I 192.168.1.1 172.16.0.1
+#    Remove it, and the BGP route takes over again:
+#      conf t
+#      no ip route 172.16.0.0/24 blackhole
+#      end
