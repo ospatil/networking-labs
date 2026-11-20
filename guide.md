@@ -5,8 +5,20 @@
 | | |
 |---|---|
 | 📋 **[learning-plan.md](learning-plan.md)** | Lab objectives, key concepts, and AWS mappings for each lab |
-| 🗺 **guide.md** | ← You are here: concepts, explanations and a diagram for every lab |
+| 🗺 **guide.md** | ← You are here: topology diagrams for every lab, with explanations being added |
 | 📖 **[README.md](README.md)** | VM setup and step-by-step lab commands |
+
+The explanations are complete for Phase 1, the Phase 3 and Phase 4 introductions, Lab 3.4, Lab 5.8 and Phase 7. The remaining lab sections are outlines with topology diagrams.
+
+## Contents
+
+- [Phase 1: L2 Basics](#phase-1-l2-basics)
+- [Phase 2: VLANs & Trunking](#phase-2-vlans--trunking)
+- [Phase 3: Layer 3 Routing & ENI Concepts](#phase-3-layer-3-routing--eni-concepts)
+- [Phase 4: BGP Fundamentals](#phase-4-bgp-fundamentals)
+- [Phase 5: AWS Direct Connect Simulation](#phase-5-aws-direct-connect-simulation)
+- [Phase 6: Advanced Topics](#phase-6-advanced-topics)
+- [Phase 7: More Routing Patterns](#phase-7-more-routing-patterns)
 
 ---
 
@@ -36,10 +48,10 @@ Phase 1 shows how a host finds the MAC address for an IP address, and how a swit
 
 **Concepts**
 
-- **Containerlab topology:** a YAML file that lists nodes and links.
+- **Containerlab topology:** a file in YAML (YAML Ain't Markup Language), a text format for configuration, that lists nodes and links.
   - Each node runs as a container.
   - Each link is a veth (virtual Ethernet) pair: two interfaces joined so that a frame sent into one comes out of the other.
-  - `containerlab deploy` builds the lab from the file, and `containerlab destroy` removes it.
+  - Containerlab builds the lab from the file when you deploy it, and removes it when you destroy it. The [README commands](README.md#how-to-run-any-lab) show both operations.
 - **Linux bridge:** the Linux kernel's software switch. Interfaces attached to a bridge exchange frames as if they were plugged into the same physical switch. Containerlab doesn't create bridges, so you create `bridge1` on the Ubuntu virtual machine (VM) before deploying.
 - **Subnet and prefix length:** an address written as 192.168.1.1/24 has two parts.
   - The /24 is the prefix length. The first 24 bits, 192.168.1, name the network. The remaining 8 bits, .1, name the host.
@@ -50,7 +62,11 @@ Phase 1 shows how a host finds the MAC address for an IP address, and how a swit
 - **ARP (Address Resolution Protocol):** how a host finds the MAC address for an IP address on its own segment.
   - The host sends a request to every interface on the segment: "who has 192.168.1.2?"
   - The interface that owns 192.168.1.2 replies with its MAC address.
-  - The asking host keeps the answer in its ARP cache, which `arp -n` shows.
+  - The asking host keeps the answer in its ARP cache. To display the cache:
+
+    ```bash
+    arp -n
+    ```
 
 **How it works:** `host1` pings 192.168.1.2.
 
@@ -60,12 +76,12 @@ Phase 1 shows how a host finds the MAC address for an IP address, and how a swit
 4. `host2` replies straight to `host1`'s MAC address.
 5. `host1` caches the answer, and sends the ICMP (Internet Control Message Protocol) echo request in a frame addressed to `host2`'s MAC address.
 
-**Only the first ping needs ARP.**
+**A ping reuses the MAC address while its ARP cache entry remains usable.**
 
-- A second ping uses the cached entry, so a capture shows ICMP and no ARP.
+- A second ping sent while the entry is fresh uses the cached address, so a capture shows ICMP and no ARP.
 - Linux checks a cache entry again after a while, so a long-running ping still shows an occasional ARP exchange.
 
-**In AWS:** an EC2 instance sends ARP requests like any Linux host. The VPC network answers each request itself, so the request never reaches the other instances in the subnet.
+**In AWS (Amazon Web Services):** an EC2 (Elastic Compute Cloud) instance is a virtual machine. It runs inside a VPC (virtual private cloud), an isolated network in AWS. An instance sends ARP requests like any Linux host. The VPC network answers each request itself, so the request never reaches the other instances in the subnet.
 
 ### Lab 1.2: L2 Connectivity
 > 📋 [Learning objectives](learning-plan.md#lab-12-layer-2-connectivity) · 📖 [Commands](README.md#lab-12--l2-connectivity)
@@ -76,7 +92,12 @@ Phase 1 shows how a host finds the MAC address for an IP address, and how a swit
 
 **Concepts**
 
-- **MAC learning:** when a frame arrives on a port, the switch records the frame's source MAC address against that port. The table of these entries is the FDB (forwarding database). `bridge fdb show br sw1` prints it.
+- **MAC learning:** when a frame arrives on a port, the switch records the frame's source MAC address against that port. The table of these entries is the FDB (forwarding database). To print the table from the Ubuntu VM:
+
+  ```bash
+  bridge fdb show br sw1
+  ```
+
 - **Unicast and broadcast frames:**
   - A unicast frame has one destination MAC address.
   - A broadcast frame is addressed to `ff:ff:ff:ff:ff:ff`, which means every interface on the segment.
@@ -92,7 +113,7 @@ Phase 1 shows how a host finds the MAC address for an IP address, and how a swit
 - **Broadcast domain:** the set of interfaces that one broadcast frame reaches.
   - A switch floods broadcasts out of every port, so all of its hosts are one broadcast domain. In this lab, all three hosts are one broadcast domain.
   - A router doesn't forward broadcasts, so each router interface starts a new broadcast domain.
-  - A VLAN also splits a switch into separate broadcast domains. Phase 2 covers VLANs.
+  - A VLAN (virtual local area network) also splits a switch into separate broadcast domains. Phase 2 covers VLANs.
 
 ![Collision and broadcast domains: a hub makes one of each, a switch makes a collision domain per port but one broadcast domain, and a router splits broadcast domains](diagrams/phase1-domains.svg)
 
@@ -152,7 +173,18 @@ Phases 1 and 2 keep traffic inside one subnet. A router connects subnets. It rec
 **Concepts**
 
 - **Route:** a prefix, and where to send packets for it: out of an interface, or to a next hop.
-- **Routing table:** the list of routes a router or host holds. `ip route` prints it on Linux, and `show ip route` prints it in FRR.
+- **Routing table:** the list of routes a router or host holds. These labs use FRR (FRRouting), software that runs routing protocols on Linux. To print the table on Linux:
+
+  ```bash
+  ip route
+  ```
+
+  In FRR's command interface:
+
+  ```text
+  show ip route
+  ```
+
 - **Connected route:** a route the router creates for each subnet on its own interfaces. `r1` knows 10.1.0.0/24 because `eth1` has the address 10.1.0.1/24.
 - **Next hop:** the next router on the path, in a subnet the sending router is connected to. The router sends the frame to the next hop's MAC address, not to the final destination's.
 - **Longest prefix match:** when several routes match a destination, the route with the longest prefix wins, because it is the most specific. For 10.2.0.20, 10.2.0.0/24 beats 0.0.0.0/0.
@@ -161,7 +193,7 @@ Phases 1 and 2 keep traffic inside one subnet. A router connects subnets. It rec
 - **TTL (time to live):** a counter in the IP header. Each router lowers it by one, and drops the packet when it reaches zero. A packet caught in a routing loop dies instead of circling forever. `traceroute` sends packets with TTL 1, then 2, then 3, and each router that drops one reports back, which reveals the path.
 - **IP forwarding:** Linux only routes between interfaces when `net.ipv4.ip_forward` is 1. Every router in these labs turns it on.
 
-[Lab 3.4](#lab-34-routing-across-two-routers) builds the walk below for real.
+[Lab 3.4](#lab-34-routing-across-two-routers) builds the two-router path traced in this introduction.
 
 **How a packet crosses two routers:** `host-a` at 10.1.0.10 sends to `host-b` at 10.2.0.20.
 
@@ -171,12 +203,12 @@ Phases 1 and 2 keep traffic inside one subnet. A router connects subnets. It rec
 4. `r1` lowers the TTL, sends an ARP request for 10.0.12.2, and sends the packet in a new frame addressed to `r2`.
 5. `r2` finds 10.2.0.0/24 connected on `eth2`. It sends an ARP request for 10.2.0.20, and delivers the packet to `host-b`.
 
-![A packet crossing two routers: the Ethernet header changes on every link, the IP header stays the same apart from the TTL, and r1 picks the longest matching prefix from its routing table](diagrams/phase3-forwarding.svg)
+![A packet crossing two routers: the Ethernet header changes on every link, the source and destination IP addresses stay the same, and r1 picks the longest matching prefix from its routing table](diagrams/phase3-forwarding.svg)
 
-**The IP header stays the same end to end, and the Ethernet header changes on every link.**
+**Source and destination IP addresses stay the same; Ethernet headers change at each router.**
 
 - A MAC address only means something on one segment, so every router writes a new Ethernet header.
-- The IP source and destination don't change, so `host-b` sees the packet as coming from 10.1.0.10. NAT is the exception, in [Lab 7.1](#lab-71-an-instance-in-two-subnets-that-routes-and-nats).
+- The IP source and destination don't change, so `host-b` sees the packet as coming from 10.1.0.10. NAT (network address translation) changes IP addresses, as shown in [Lab 7.1](#lab-71-an-instance-in-two-subnets-that-routes-and-nats).
 - Each router only chooses the next hop. No router knows the whole path. So every router on the way needs a route to the destination, and every router on the way back needs a route to the source.
 
 **In AWS:** every VPC route table has a local route for the VPC's whole address range, so subnets in one VPC reach each other with no extra routes. The VPC router's address in each subnet is the subnet's base address plus one, such as 10.0.1.1 in 10.0.1.0/24.
@@ -192,14 +224,16 @@ A single FRR router uses 802.1Q subinterfaces to route between VLANs via a trunk
 ### Lab 3.2: Layer 3 Switch (SVIs)
 > 📋 [Learning objectives](learning-plan.md#lab-32-layer-3-switch-svi) · 📖 [Commands](README.md#lab-32--layer-3-switch-svis)
 
-Routing happens inside the switch itself via Switched Virtual Interfaces — no external router needed.
+Routing happens inside the switch through switched virtual interfaces (SVIs), which connect each VLAN to the switch's routing function.
 
 ![Lab 3.2: SVIs route between VLANs inside the switch, compared with lab 3.1](diagrams/lab3.2-svi.svg)
 
 ### Lab 3.3: ENI Simulation
 > 📋 [Learning objectives](learning-plan.md#lab-33-virtual-network-interfaces-eni-concepts) · 📖 [Commands](README.md#lab-33--eni-simulation)
 
-Demonstrates multi-homing, floating IPs, and moving an interface between network namespaces. Subnet-1 is a bridge inside `vpc-router`.
+**ENI (elastic network interface):** a virtual network card attached to an instance. Each ENI lives in one subnet and has its own private IP address and MAC address. An instance with two ENIs sits in two subnets at once.
+
+This lab models an instance attached to two networks, a private IP moved between instances, and an interface moved between network namespaces. Subnet-1 is a bridge inside `vpc-router`. The full explanation is still to come.
 
 ![Lab 3.3: instance-a has an ENI in each subnet, a floating IP moves with a gratuitous ARP, and a whole veth ENI moves between instances keeping its MAC](diagrams/lab3.3-eni.svg)
 
@@ -212,7 +246,7 @@ Demonstrates multi-homing, floating IPs, and moving an interface between network
 
 **Concepts**
 
-- **Static route:** a route you add by hand, here with `ip route add`. [Phase 4](#phase-4-bgp-fundamentals) covers routes that routers learn from each other.
+- **Static route:** a route you add by hand. The [Lab 3.4 commands](README.md#lab-34-routing-across-two-routers) add routes on each router. [Phase 4](#phase-4-bgp-fundamentals) covers routes that routers learn from each other.
 - **Blackhole route:** a route that discards every packet it matches. Adding one is a quick way to see which route a router picks.
 - **Explained in the Phase 3 intro:** routing tables, next hops, longest prefix match, default routes and TTL.
 
@@ -221,7 +255,7 @@ Demonstrates multi-homing, floating IPs, and moving an interface between network
 1. At first, `r1` and `r2` only have connected routes. `r1` has no route to 10.2.0.0/24, so it drops `host-a`'s ping.
 2. A route on `r1` towards 10.2.0.0/24 gets the request to `host-b`. `host-b` replies to 10.1.0.10, but `r2` has no route to 10.1.0.0/24, so `r2` drops the reply.
 3. A route on `r2` back to 10.1.0.0/24 completes the path, and the ping works.
-4. Captures on each link show the same IP header, with TTL 64, then 63, then 62, inside a new Ethernet header each time.
+4. Captures on each link show the same source and destination IP addresses, with TTL 64, then 63, then 62, inside a new Ethernet header each time.
 
 **A request that arrives proves nothing about the reply.**
 
@@ -244,17 +278,17 @@ A routing table needs a route for every destination. On a small network, you can
 
 **Concepts**
 
-- **Static route:** a route you configure by hand. It doesn't change when the network does, so a failed link keeps attracting traffic until someone removes the route.
+- **Static routes and network changes:** [Lab 3.4](#lab-34-routing-across-two-routers) introduces static routes. Routers do not exchange updates for those routes, so an unusable route may need a manual change.
 - **Dynamic routing protocol:** a protocol that routers use to exchange routes with their neighbours. Each router updates its routing table when the network changes.
-- **Administrative distance:** when two sources offer the same prefix, the router installs the route from the source with the lower distance. FRR's defaults are connected 0, static 1, eBGP 20, OSPF 110 and iBGP 200. [Lab 4.1](#lab-41-basic-ebgp-peering) puts a static route against a BGP route for the same prefix.
-- **AS (autonomous system):** a network under one organization's control, with one routing policy, identified by an AS number (ASN). ASNs from 64512 to 65534 are private, for use inside one organization. These labs use private ASNs, and so does AWS: its side of a Direct Connect or VPN session uses 64512 by default.
+- **AS (autonomous system):** a network under one organization's control, with one routing policy, identified by an AS number (ASN). ASNs from 64512 to 65534 are private, for use inside one organization. These labs use private ASNs, and so does AWS: its side of a Direct Connect or VPN (virtual private network) session uses 64512 by default.
 - **IGP (interior gateway protocol):** a protocol for routes inside one AS. OSPF (Open Shortest Path First) is one. Every OSPF router learns the whole topology of its area, and computes the shortest path to each destination. [Lab 4.4](#lab-44-ospf-under-ibgp) uses OSPF.
 - **BGP (Border Gateway Protocol):** the protocol for routes between ASes, and the one the internet runs on.
-  - Two routers form a session: a TCP connection on port 179, between neighbours you configure by hand. BGP doesn't discover its neighbours.
+  - Two routers form a session: a TCP (Transmission Control Protocol) connection on port 179, between neighbours you configure by hand. BGP doesn't discover its neighbours.
   - The routers exchange UPDATE messages. An UPDATE advertises prefixes the sender can reach, or withdraws prefixes it no longer can.
   - Each advertised route carries attributes, such as the AS path and the next hop.
   - Each router picks one best route per prefix from everything it has heard, and installs that route in its routing table.
 - **eBGP and iBGP:** eBGP runs between routers in different ASes. iBGP runs between routers in the same AS.
+- **Administrative distance:** when two sources offer the same prefix, the router installs the route from the source with the lower distance. FRR's defaults are connected 0, static 1, eBGP 20, OSPF 110 and iBGP 200. [Lab 4.1](#lab-41-basic-ebgp-peering) puts a static route against a BGP route for the same prefix.
 - **AS path:** the list of ASes a route has crossed, newest first. A router rejects any path that contains its own AS, which prevents loops. A shorter AS path is usually preferred.
 - **Loopback interface:** a virtual interface that stays up whatever happens to the physical links. Routers use a loopback address as a stable identity, for example as BGP's router ID, or as the address iBGP sessions connect to.
 
@@ -286,7 +320,7 @@ Two routers in separate autonomous systems exchange prefixes over an eBGP sessio
 ### Lab 4.2: BGP Attributes & Path Selection
 > 📋 [Learning objectives](learning-plan.md#lab-42-bgp-attributes--path-selection) · 📖 [Commands](README.md#lab-42--bgp-attributes--path-selection)
 
-Triangle of three ASes. `router-c` has two paths to `router-a` — used to explore LOCAL_PREF, MED, and AS-PATH prepending.
+Three ASes form a triangle. `router-c` has two paths to `router-a`, so you can change the selected path using local preference (LOCAL_PREF), the multi-exit discriminator (MED), and AS path prepending.
 
 ![Lab 4.2: router-c's two paths to 192.168.1.0/24, the best-path order, and what each experiment changes](diagrams/lab4.2-bgp-attributes.svg)
 
@@ -325,7 +359,7 @@ Minimal L3-only chain introducing component names and roles before BGP is added 
 ### Lab 5.2: Private VIF
 > 📋 [Learning objectives](learning-plan.md#lab-52-private-virtual-interface-vif) · 📖 [Commands](README.md#lab-52--private-vif)
 
-BGP over VLAN 100 between on-prem and VPC. Mirrors real AWS DX Private VIF architecture.
+A private VIF (virtual interface) carries BGP over VLAN 100 between your network and the VPC. The lab models a private connection through AWS Direct Connect (DX).
 
 ![Lab 5.2: eBGP over VLAN 100 through an L2 DX location, and the routes each side advertises](diagrams/lab5.2-private-vif.svg)
 
@@ -339,21 +373,21 @@ Adds a second VIF (VLAN 200) on the same trunk to reach AWS public service endpo
 ### Lab 5.4: Transit VIF (TGW)
 > 📋 [Learning objectives](learning-plan.md#lab-54-transit-virtual-interface-with-tgw) · 📖 [Commands](README.md#lab-54--transit-vif-tgw)
 
-A single DX connection reaches multiple VPCs via a Transit Gateway. On real DX, a transit VIF attaches to a Direct Connect gateway, whose BGP role `aws-edge` also plays here.
+A single DX connection reaches multiple VPCs through a transit gateway (TGW). On real DX, a transit VIF attaches to a Direct Connect gateway, whose BGP role `aws-edge` also plays here.
 
 ![Lab 5.4: one transit VIF reaches three VPCs through the transit gateway, which can isolate VPC-A from VPC-B](diagrams/lab5.4-transit-vif.svg)
 
 ### Lab 5.5: Advanced DX: Redundant Connections
 > 📋 [Learning objectives](learning-plan.md#lab-55-advanced-dx-scenarios) · 📖 [Commands](README.md#lab-55--redundant-dx-connections)
 
-Active/passive failover across two DX links with BFD. The backup path uses AS-PATH prepending to be less preferred.
+Active/passive failover across two DX links with BFD (Bidirectional Forwarding Detection), which checks whether the path to a peer still works. The backup path uses AS-PATH prepending to be less preferred.
 
 ![Lab 5.5: primary and prepended backup DX with BFD, how fast each failure is noticed, communities and prefix limits](diagrams/lab5.5-dx-advanced.svg)
 
 ### Lab 5.6: ENI Simulation in VPC
 > 📋 [Learning objectives](learning-plan.md#lab-56-eni-simulation-in-vpc-context) · 📖 [Commands](README.md#lab-56--eni-simulation-in-vpc)
 
-Three-tier application across public, app, and DB subnets. Demonstrates floating IP failover between DB nodes.
+Three-tier application across public, application and database (DB) subnets. A private IP moves between the database nodes during failover.
 
 ![Lab 5.6: three subnets on the VPC router and the four scenarios: floating IP, whole-ENI move, security group, source/dest check](diagrams/lab5.6-eni-vpc.svg)
 
@@ -367,16 +401,16 @@ One private VIF reaches VPCs in two Regions. `dxgw` sits on the backbone segment
 ### Lab 5.8: Site-to-Site VPN as a Backup
 > 📋 [Learning objectives](learning-plan.md#lab-58-site-to-site-vpn-as-a-backup) · 📖 [Commands](README.md#lab-58--site-to-site-vpn-as-a-backup)
 
-**The idea:** Direct Connect carries your traffic, and a VPN across the internet waits in case Direct Connect fails. Making the Direct Connect path look worse in BGP won't push AWS onto the VPN. Only a more specific route does.
+**The idea:** Direct Connect carries your traffic, and a VPN across the internet waits in case Direct Connect fails. Making the Direct Connect path look worse in BGP won't push AWS onto the VPN. While both paths are available, a more specific VPN route moves traffic for that address range onto the VPN.
 
 ![Lab 5.8: Direct Connect preferred over a GRE tunnel VPN, and how the VPC chooses between them](diagrams/lab5.8-vpn-backup.svg)
 
 **Concepts**
 
-- **Site-to-Site VPN (virtual private network):** an encrypted connection between your router, called the customer gateway, and a virtual private gateway or transit gateway in AWS. It runs over the public internet. Each VPN connection has two IPsec tunnels to two different AWS endpoints, and routes with either static routes or BGP. A VPN is quick to set up, but its bandwidth and latency depend on the internet.
+- **Site-to-Site VPN:** an encrypted connection between your router, called the customer gateway, and a virtual private gateway or transit gateway in AWS. It runs over the public internet. Each VPN connection has two IPsec (Internet Protocol Security) tunnels to two different AWS endpoints, and routes with either static routes or BGP. A VPN is quick to set up, but its bandwidth and latency depend on the internet.
 - **Tunnel:** each packet travels inside a second packet with a new outer header. The internet only routes on that outer header, which carries the two tunnel endpoints' addresses. So the two routers behave as direct neighbours, even though the internet has no route to their inner addresses. GRE (Generic Routing Encapsulation) only adds the outer header. IPsec also encrypts the inner packet, so AWS's VPN uses IPsec.
 - **VPC route priority:** a VPC's gateway can learn the same destination from Direct Connect and from a VPN. AWS ranks those routes with fixed rules, not with BGP's normal best-path order.
-- **Explained in earlier labs:** [local preference](#lab-42-bgp-attributes--path-selection) and [BFD](#lab-55-advanced-dx-redundant-connections).
+- **Introduced in earlier outlines:** [local preference](#lab-42-bgp-attributes--path-selection) and [BFD](#lab-55-advanced-dx-redundant-connections). Their full explanations are still to come.
 
 **How it works:**
 
@@ -409,7 +443,7 @@ So if you announce 10.100.0.128/25 over the VPN only, AWS sends traffic for that
 ### Lab 5.9: BGP MD5 and Jumbo Frames
 > 📋 [Learning objectives](learning-plan.md#lab-59-bgp-md5-and-jumbo-frames) · 📖 [Commands](README.md#lab-59--bgp-md5-and-jumbo-frames)
 
-Every hop starts at MTU 1500, and the customer BGP session uses MD5.
+Every hop starts at MTU 1500, and the customer BGP session uses MD5 (Message Digest 5) authentication.
 
 ![Lab 5.9: an MD5 key mismatch, raising MTU hop by hop, and a path MTU black hole](diagrams/lab5.9-vif-security-mtu.svg)
 
@@ -427,14 +461,14 @@ One VIF carries separate BGP sessions for IPv4 and IPv6.
 ### Lab 6.1: ECMP & Load Balancing over DX
 > 📋 [Learning objectives](learning-plan.md#lab-61-ecmp-and-load-balancing) · 📖 [Commands](README.md#lab-61--ecmp--load-balancing-over-dx)
 
-Both DX paths active simultaneously with equal cost. Traffic is hash-distributed across them.
+ECMP (equal-cost multi-path) routing keeps both DX paths active. A hash of each connection selects a path, spreading connections across the links.
 
 ![Lab 6.1: both DX paths active with multipath, and how the hash policy splits traffic](diagrams/lab6.1-ecmp.svg)
 
 ### Lab 6.2: QoS & Traffic Shaping
 > 📋 [Learning objectives](learning-plan.md#lab-62-qos-and-traffic-shaping) · 📖 [Commands](README.md#lab-62--qos--traffic-shaping)
 
-DSCP marking and HTB queuing at the CPE router simulating a rate-limited DX port.
+The customer premises equipment (CPE) router marks packets with a differentiated services code point (DSCP) to identify traffic classes. Hierarchical token bucket (HTB) queuing divides bandwidth between those classes before traffic reaches a simulated rate-limited DX port.
 
 ![Lab 6.2: DSCP marking and HTB shaping on the on-prem router, from traffic to DSCP to queue](diagrams/lab6.2-qos.svg)
 
@@ -455,7 +489,7 @@ Four concurrent scenarios: appliance cluster failover, per-ENI security isolatio
 ### Lab 6.5: Resiliency: LAGs and Multiple Locations
 > 📋 [Learning objectives](learning-plan.md#lab-65-resiliency-lags-and-multiple-locations) · 📖 [Commands](README.md#lab-65--resiliency-lags-and-multiple-locations)
 
-A two-port LAG to location 1, and a single connection to location 2.
+A link aggregation group (LAG) combines two ports to location 1. A separate connection reaches location 2.
 
 ![Lab 6.5: a LAG to location 1 and one link to location 2, and what each failure costs](diagrams/lab6.5-resiliency.svg)
 
@@ -478,17 +512,22 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
 
 **Concepts**
 
-- **ENI (elastic network interface):** a virtual network card attached to an instance. Each ENI lives in one subnet and has its own private IP address and MAC address. An instance with two ENIs sits in two subnets at once.
+- **ENIs in this lab:** `nat-instance` has a public-subnet ENI and a private-subnet ENI. [Lab 3.3](#lab-33-eni-simulation) introduces ENIs.
 - **Route table target:** each subnet has a route table, and a route's target can be a gateway or a specific ENI. Here the private subnet's route table sends 0.0.0.0/0 to `nat-instance`'s private ENI.
 - **Source/destination check:** by default, AWS drops two kinds of packet at an ENI:
   - a packet the ENI sends with a source address other than its own
   - a packet delivered to the ENI with a destination address other than its own
 
   A router has to do both, so the check has to be off. The setting belongs to each ENI, not to the instance as a whole.
-- **IP forwarding:** the Linux setting `net.ipv4.ip_forward`, which lets a host pass packets from one interface to another. With forwarding off, the host drops every packet that isn't addressed to it.
-- **NAT (network address translation):** `nat-instance` rewrites the source address of each outgoing packet to its public ENI's address, 10.0.1.10, and remembers the connection. Replies come back to 10.0.1.10, and NAT rewrites the destination back to the private host. This kind of NAT is also called source NAT, or masquerading.
-- **Policy-based routing:** routing on more than the destination address. `ip rule add from 10.0.2.10 table 102` sends every packet with source address 10.0.2.10 to routing table 102.
-- **Explained in earlier labs:** [subnets and ARP](#lab-11-first-topology), and [moving IPs and ENIs between instances](#lab-56-eni-simulation-in-vpc).
+- **IP forwarding on the instance:** `nat-instance` must enable the [Linux forwarding setting from Phase 3](#phase-3-layer-3-routing--eni-concepts) to pass traffic between its two ENIs.
+- **Source NAT in this lab:** `nat-instance` rewrites the source address of each outgoing packet to its public ENI's address, 10.0.1.10, and remembers the connection. Replies come back to 10.0.1.10, and NAT rewrites the destination back to the private host. This kind of NAT is also called source NAT, or masquerading.
+- **Policy-based routing:** routing on more than the destination address. This rule selects routing table 102 for packets with source address 10.0.2.10:
+
+  ```bash
+  ip rule add from 10.0.2.10 table 102
+  ```
+
+- **Explained earlier:** [subnets and ARP](#lab-11-first-topology). [Lab 5.6](#lab-56-eni-simulation-in-vpc) outlines moving IPs and ENIs between instances; its full explanation is still to come.
 
 **How it works:** `private-host` fetches `http://198.51.100.10/`.
 
@@ -498,13 +537,13 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
 4. `nat-instance` forwards the request out of `eth1`, through its default route, and NAT rewrites the source to 10.0.1.10.
 5. The internet replies to 10.0.1.10. `nat-instance` rewrites the destination back to 10.0.2.20, and sends the reply out of `eth2`.
 
-**Only the ENI that receives forwarded traffic needs the check off.**
+**With source NAT in this lab, the private ENI needs its source/destination check off; the public ENI can keep the check on.**
 
 - `eth2` receives packets addressed to the internet, and sends replies that come from the internet. Its check has to be off.
 - After NAT, every packet `eth1` sends carries `eth1`'s own address, so `eth1`'s check can stay on.
 - Remove NAT, and `eth1` starts sending packets with `private-host`'s address. `eth1`'s check drops them. With that check off too, the request reaches the internet, but the internet has no route back to 10.0.2.20.
 
-**A second ENI answers through the first one.**
+**Without a policy route, replies to the private ENI leave through the public ENI.**
 
 - `admin` connects to 10.0.2.10, the private ENI's address, and the request arrives on `eth2`.
 - `nat-instance` has one default route, through `eth1`. So the reply leaves `eth1`, with source address 10.0.2.10.
@@ -539,7 +578,7 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
   - The host sends a membership report when it joins a group.
   - One router on the subnet acts as the querier. It asks regularly which groups still have members, and members report again.
   - Linux hosts use IGMP version 3 by default.
-- **PIM (Protocol Independent Multicast):** how routers build the delivery tree between subnets. PIM has no routing table of its own. It uses the unicast routes to find the way to a source or to the RP.
+- **PIM (Protocol Independent Multicast):** how routers build the delivery tree between subnets. PIM has no routing table of its own. It uses the unicast routes to find the way to a source or to a rendezvous point, defined next.
 - **RP (rendezvous point):** in PIM sparse mode, the router where receivers and senders meet.
   - A router with members on its subnet joins a tree towards the RP.
   - The RP connects the sender's traffic to that tree.
@@ -559,7 +598,11 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
 3. `r2` sends a PIM join for (\*, 239.1.1.1) towards the RP. `r1` adds its `eth2`, the link to `r2`, to the group's outgoing interfaces.
 4. `sender` sends to 239.1.1.1. `r1` is both the RP and the sender's first router, so it forwards the packets down the tree to `r2`.
 5. `r2` forwards the packets out of `eth2`, and `sw` sends them only to `rcv1`'s port.
-6. Both routers now show (10.1.0.10, 239.1.1.1) state in `show ip mroute`.
+6. Both routers now show (10.1.0.10, 239.1.1.1) state in the multicast routing table:
+
+   ```text
+   show ip mroute
+   ```
 
 **Without snooping, multicast floods like broadcast.**
 
@@ -600,14 +643,14 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
 - **LoadBalancer service:** a Kubernetes Service type that asks for an external IP address. In a cloud, the provider's load balancer supplies the address. On bare metal, nothing does until something like MetalLB is installed.
 - **Speaker:** the MetalLB component that runs on every node and makes the service IP reachable. In this lab, Linux commands and FRR play the speaker, and there is no Kubernetes.
 - **L2 mode:** MetalLB picks one node to own each service IP. That node answers ARP for the IP, so every packet for the service arrives at that node. kube-proxy, the Kubernetes component that handles service traffic on each node, then passes connections on to the service's pods.
-- **BGP mode:** every node peers with the router over BGP (Border Gateway Protocol), and announces the service IP as a /32 route. The router sees several equal paths, and spreads connections across the nodes with ECMP (equal-cost multi-path) routing.
-- **Explained in earlier labs:** [ARP](#lab-11-first-topology), [gratuitous ARP and floating IPs](#lab-33-eni-simulation), [eBGP](#lab-41-basic-ebgp-peering), [anycast](#lab-45-anycast), and [ECMP](#lab-61-ecmp--load-balancing-over-dx).
+- **BGP mode:** every node peers with the router over BGP, and announces the service IP as a /32 route. The router sees several equal paths, and spreads connections across the nodes with [ECMP routing](#lab-61-ecmp--load-balancing-over-dx).
+- **Explained earlier:** [ARP](#lab-11-first-topology) and [BGP](#phase-4-bgp-fundamentals). The sections on [moving IPs](#lab-33-eni-simulation), [eBGP peering](#lab-41-basic-ebgp-peering), [anycast](#lab-45-anycast), and [ECMP](#lab-61-ecmp--load-balancing-over-dx) are still outlines.
 
 **How it works in L2 mode,** with service IP 10.10.0.200:
 
 1. `router` has a connected route for 10.10.0.0/24, so it sends an ARP request for 10.10.0.200. `node1` answers, and `router` caches `node1`'s MAC address.
 2. Every connection to 10.10.0.200 goes to `node1`.
-3. `node1` fails. `node2` takes the IP and sends a gratuitous ARP. `router` updates its cache, and new connections reach `node2`.
+3. `node1` fails. `node2` takes the IP and sends a gratuitous ARP, an announcement that associates the IP with `node2`'s MAC address. `router` updates its cache, and new connections reach `node2`.
 
 **How it works in BGP mode,** with service IP 192.0.2.10:
 
@@ -622,7 +665,7 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
 - MetalLB's docs say failover takes a few seconds when clients handle gratuitous ARP correctly, and longer with clients that don't.
 - kube-proxy still spreads connections across pods after they reach the node. So pods share the load even though nodes don't.
 
-**BGP mode breaks open connections when nodes change.**
+**Changing BGP next hops can break open connections.**
 
 - The router's hash maps each connection to one of the current next hops.
 - When a node joins or leaves, the set of next hops changes, and the router can map an open connection to a different node. That node has no state for the connection, so the connection breaks.
@@ -630,7 +673,7 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
 
 **In practice:**
 
-- L2 mode works on any network. BGP mode needs a router that speaks BGP and does ECMP.
+- L2 mode needs clients or their router to reach the announcing node through the same Layer 2 segment. BGP mode needs a router that speaks BGP and does ECMP.
 - With `externalTrafficPolicy: Cluster`, the default, every node attracts traffic. With `Local`, only nodes running the service's pods do. The `Local` policy avoids an extra hop, but can spread traffic unevenly across pods.
 - In a VPC, the VPC network answers ARP itself, as [Lab 1.1](#lab-11-first-topology) explains. Use an AWS load balancer there instead of MetalLB.
 
