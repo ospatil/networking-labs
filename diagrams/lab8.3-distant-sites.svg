@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 290" width="752" height="290" role="img" aria-label="LAB 8.3 · DELAY AND PARTITIONS · PROPOSED"><title>LAB 8.3 · DELAY AND PARTITIONS · PROPOSED</title><style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .bdom { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+    .cdom { fill: none; stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path fill="#0e6a66" d="M0,0 L10,5 L0,10 z"/></marker></defs><rect class="bg" width="752" height="290" rx="6"/><text class="zt" x="22" y="25">LAB 8.3 · DELAY AND PARTITIONS · PROPOSED</text><rect class="fill-hot" x="25" y="70" width="200" height="80" rx="5"/><text class="" x="125.0" y="94">Pune cluster</text><text class="" x="125.0" y="111">checkout + orders</text><text class="" x="125.0" y="128">local affinity</text><rect class="box" x="527" y="70" width="200" height="80" rx="5"/><text class="" x="627.0" y="94">Frankfurt cluster</text><text class="" x="627.0" y="111">orders backends</text><text class="" x="627.0" y="128">cached in Pune</text><path class="hot dash" d="M225,110 L527,110" marker-end="url(#arr)"/><text class="lbl" x="376" y="78">emulated site link</text><text class="lbl" x="376" y="143">delay / loss / disconnect</text><rect class="box" x="25" y="195" width="702" height="65" rx="5"/><text class="" x="376.0" y="219">Compare local calls, cached remote endpoints and new remote calls</text><text class="" x="376.0" y="236">Repeat with cacheTTL=0s and a finite TTL</text></svg>

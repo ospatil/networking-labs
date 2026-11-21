@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 460" width="752" height="460" role="img" aria-label="LAB 8.5 · POD ROUTES OR AN EXTRA WRAPPER? · PROPOSED"><title>LAB 8.5 · POD ROUTES OR AN EXTRA WRAPPER? · PROPOSED</title><style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .bdom { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+    .cdom { fill: none; stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path fill="#0e6a66" d="M0,0 L10,5 L0,10 z"/></marker></defs><rect class="bg" width="752" height="460" rx="6"/><text class="zt" x="22" y="25">LAB 8.5 · POD ROUTES OR AN EXTRA WRAPPER? · PROPOSED</text><rect class="fill-hot" x="25" y="50" width="210" height="80" rx="5"/><text class="" x="130.0" y="74">Pune · AWS label</text><text class="" x="130.0" y="91">wg0 172.20.0.1</text><text class="" x="130.0" y="108">pods 10.10.0.0/16</text><rect class="fill-hot" x="271" y="50" width="210" height="80" rx="5"/><text class="" x="376.0" y="74">Frankfurt · GCP label</text><text class="" x="376.0" y="91">wg0 172.20.0.2</text><text class="" x="376.0" y="108">pods 10.20.0.0/16</text><rect class="fill-hot" x="517" y="50" width="210" height="80" rx="5"/><text class="" x="622.0" y="74">Virginia · Azure label</text><text class="" x="622.0" y="91">wg0 172.20.0.3</text><text class="" x="622.0" y="108">pods 10.30.0.0/16</text><path class="hot" d="M235,90 L271,90 M481,90 L517,90 M130,130 L130,157 L622,157 L622,130"/><text class="lbl" x="376" y="180">Three VMs, each peers with both other nodes</text><rect class="fill-hot" x="25" y="205" width="702" height="80" rx="5"/><text class="" x="376.0" y="229">Native: pod IP packet -&gt; WireGuard -&gt; destination pod</text><text class="" x="376.0" y="246">Peer AllowedIPs and Linux routes include the remote pod allocations</text><rect class="box" x="25" y="310" width="702" height="80" rx="5"/><text class="" x="376.0" y="334">Tunnel: pod IP packet -&gt; VXLAN -&gt; WireGuard -&gt; destination pod</text><text class="" x="376.0" y="351">WireGuard needs node routes; Cilium carries the pod packet inside</text><text class="lbl" x="376" y="432">Fault: remove a native pod route; node reachability should remain.</text></svg>

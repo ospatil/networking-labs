@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 345" width="752" height="345" role="img" aria-label="LAB 8.4 · NODES BEHIND NAT · PROPOSED"><title>LAB 8.4 · NODES BEHIND NAT · PROPOSED</title><style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .bdom { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+    .cdom { fill: none; stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path fill="#0e6a66" d="M0,0 L10,5 L0,10 z"/></marker></defs><rect class="bg" width="752" height="345" rx="6"/><text class="zt" x="22" y="25">LAB 8.4 · NODES BEHIND NAT · PROPOSED</text><rect class="fill-hot" x="25" y="65" width="205" height="80" rx="5"/><text class="" x="127.5" y="89">Pune VM</text><text class="" x="127.5" y="106">K3s + Cilium</text><text class="" x="127.5" y="123">NetBird client</text><rect class="fill-hot" x="522" y="65" width="205" height="80" rx="5"/><text class="" x="624.5" y="89">Frankfurt VM</text><text class="" x="624.5" y="106">K3s + Cilium</text><text class="" x="624.5" y="123">NetBird client</text><rect class="box" x="260" y="55" width="232" height="55" rx="5"/><text class="" x="376.0" y="79">NetBird control services</text><text class="" x="376.0" y="96">membership and signaling</text><path class="ln dash" d="M230,80 L260,80 M492,80 L522,80"/><rect class="box" x="25" y="175" width="205" height="55" rx="5"/><text class="" x="127.5" y="199">Pune NAT</text><text class="" x="127.5" y="216">private node endpoint</text><rect class="box" x="522" y="175" width="205" height="55" rx="5"/><text class="" x="624.5" y="199">Frankfurt NAT</text><text class="" x="624.5" y="216">private node endpoint</text><path class="ln" d="M127,145 L127,175 M624,145 L624,175"/><path class="hot" d="M230,201 L522,201" marker-end="url(#arr)"/><text class="lbl" x="376" y="181">encrypted client path</text><rect class="box" x="25" y="265" width="702" height="55" rx="5"/><text class="" x="376.0" y="289">Record direct or relayed transport before comparing MTU</text><text class="" x="376.0" y="306">Control services coordinate peers; application traffic uses the client path</text></svg>

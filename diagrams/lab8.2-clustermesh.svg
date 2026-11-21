@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 752 310" width="752" height="310" role="img" aria-label="LAB 8.2 · SHARED STATE, SEPARATE CLUSTERS · PROPOSED"><title>LAB 8.2 · SHARED STATE, SEPARATE CLUSTERS · PROPOSED</title><style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .bdom { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+    .cdom { fill: none; stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path fill="#0e6a66" d="M0,0 L10,5 L0,10 z"/></marker></defs><rect class="bg" width="752" height="310" rx="6"/><text class="zt" x="22" y="25">LAB 8.2 · SHARED STATE, SEPARATE CLUSTERS · PROPOSED</text><rect class="box" x="30" y="55" width="270" height="65" rx="5"/><text class="" x="165.0" y="79">Pune · cluster 1</text><text class="" x="165.0" y="96">checkout + local orders</text><rect class="box" x="450" y="55" width="270" height="65" rx="5"/><text class="" x="585.0" y="79">Frankfurt · cluster 2</text><text class="" x="585.0" y="96">remote orders</text><path class="ln dash" d="M300,84 L450,84" marker-end="url(#arr)"/><text class="lbl" x="375" y="64">state sync</text><rect class="fill-hot" x="30" y="160" width="270" height="65" rx="5"/><text class="" x="165.0" y="184">Pune orders Service</text><text class="" x="165.0" y="201">prefer local backends</text><rect class="fill-hot" x="450" y="160" width="270" height="65" rx="5"/><text class="" x="585.0" y="184">Frankfurt orders pod</text><text class="" x="585.0" y="201">used when Pune has none</text><path class="hot" d="M300,193 L450,193" marker-end="url(#arr)"/><text class="lbl" x="375" y="176">new call</text><text class="lbl" x="376" y="273">Global Services share backends; each cluster deploys its own policy.</text></svg>

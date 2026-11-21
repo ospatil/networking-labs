@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="752" height="475" viewBox="0 0 752 475" role="img" aria-label="Proposed three-host container network with trusted membership, direct WireGuard mesh, DNS and ingress"><title>Phase 9: proposed container network learning topology</title><style>
+    svg { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0e6a66; --accent-soft: #e2f0ee; --warn: #8a3a2c; --warn-soft: #f8e7e3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --accent: #5cc4bb; --accent-soft: #19302e; --warn: #f08f7c; --warn-soft: #34201c; }
+    }
+    .bg { fill: var(--bg); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; }
+    text.s { text-anchor: start; }
+    text.e { text-anchor: end; }
+    .lbl { font-size: 11px; fill: var(--muted); }
+    .zt { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: var(--muted); letter-spacing: 0.04em; text-anchor: start; }
+    .box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+    .off { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .ghost { fill: var(--bg); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .bdom { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+    .cdom { fill: none; stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .zone { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+    .ln { stroke: var(--fg); stroke-width: 1.4; fill: none; }
+    .hot { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+    .bad { stroke: var(--warn); stroke-width: 2.2; fill: none; }
+    .dash { stroke-dasharray: 5 4; }
+    .fill-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+    .fill-bad { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.6; }
+    text.hot-t { fill: var(--accent); }
+    text.bad-t { fill: var(--warn); }
+    .mk { fill: var(--fg); }
+    .mk-hot { fill: var(--accent); }
+    .mk-bad { fill: var(--warn); }
+  </style><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#0e6a66" d="M0,0 L10,5 L0,10 z"/></marker></defs><rect class="bg" width="752" height="475" rx="6"/><text class="zt" x="22" y="25">PHASE 9 · BUILD THE NETWORK IN LAYERS · PROPOSED</text><path class="ln dash" d="M487,115 L487,150 L116,150 L116,195 M376,150 L376,195 M487,150 L636,150 L636,195"/><path class="hot" d="M212,250 L280,250 M472,250 L540,250 M116,300 L116,335 L636,335 L636,300"/><path class="hot" d="M116,115 L116,137" marker-end="url(#arr)"/><path class="hot" d="M116,167 L116,195" marker-end="url(#arr)"/><rect class="box" x="20" y="55" width="192" height="60" rx="5"/><text class="" x="116.0" y="78">Outside client</text><text class="" x="116.0" y="95">ingress hostname</text><rect class="box" x="280" y="55" width="412" height="60" rx="5"/><text class="" x="486.0" y="78">Trusted registry -&gt; approved node records</text><text class="" x="486.0" y="95">Controllers configure keys, peers and routes</text><text class="lbl" x="116" y="165">request to ingress</text><text class="lbl" x="487" y="181">membership updates</text><rect class="fill-hot" x="20" y="195" width="192" height="105" rx="5"/><text class="" x="116.0" y="218">A · controller + Docker</text><text class="" x="116.0" y="235">10.210.1.0/24</text><text class="" x="116.0" y="252">checkout + Caddy</text><rect class="fill-hot" x="280" y="195" width="192" height="105" rx="5"/><text class="" x="376.0" y="218">B · controller + Docker</text><text class="" x="376.0" y="235">10.210.2.0/24</text><text class="" x="376.0" y="252">orders</text><rect class="fill-hot" x="540" y="195" width="192" height="105" rx="5"/><text class="" x="636.0" y="218">C · controller + Docker</text><text class="" x="636.0" y="235">10.210.3.0/24</text><text class="" x="636.0" y="252">orders replica</text><text class="lbl" x="376" y="323">WireGuard mesh carries container IP packets</text><rect class="box" x="20" y="375" width="712" height="75" rx="5"/><text class="" x="376.0" y="398">Service catalog -&gt; CoreDNS: orders.lab.test -&gt; current container addresses</text><text class="" x="376.0" y="415">Service catalog -&gt; Caddy: ingress hostname -&gt; healthy backends</text><text class="" x="376.0" y="432">Records supply destinations; Linux routing and WireGuard carry connections</text></svg>

@@ -371,6 +371,244 @@
 
 ---
 
+## Phase 8: Kubernetes Networking Across Sites (Planned)
+
+**Status:** planned. The [guide](guide.md#phase-8-kubernetes-networking-across-sites) contains explanations and proposed topology diagrams. Deployment files, commands and automated tests are not implemented. Unlike Lab 7.3, these labs run real Kubernetes: K3s clusters with Cilium as the CNI.
+
+**Do this after:** Phase 4. BGP isn't required, but this phase assumes you can read routes and follow a packet with `tcpdump`.
+
+**Environment:** Labs 8.1-8.3 run in the existing lab VM, with K3s nodes as containers (Containerlab `k8s-kind` nodes or k3d), so all clusters share one kernel. Labs 8.4 and 8.5 use separate VMs, one per site. Lab 8.4 isolates the sites for the NAT exercise; Lab 8.5 uses separate kernels and routing tables to compare native routing with tunnel mode.
+
+**Background:** the TIL page [Kubernetes Multi-Cluster Networking](https://til.omkarpatil.dev/k8s-multi-cluster-networking/) explains the design. These labs are the runnable version.
+
+### Lab 8.1: One K3s Cluster on Cilium
+
+> [Guide and proposed topology](guide.md#lab-81-one-k3s-cluster-on-cilium) · Commands pending
+
+**Goal:** Replace K3s's bundled networking with Cilium and see what eBPF takes over
+- Start K3s without Flannel, its network policy controller, kube-proxy and ServiceLB
+- Install Cilium with kube-proxy replacement, and confirm Services still work with no iptables Service rules
+- Turn on WireGuard and capture pod traffic between nodes on UDP 51871
+- Compare the MTU inside and outside the tunnel
+
+**Key concepts:** CNI, eBPF Service translation, kube-proxy replacement, WireGuard between nodes, MTU
+
+**AWS mapping:** EKS Auto Mode doesn't allow an alternate CNI. Cilium runs only on standard EKS with EC2 nodes, in ENI, overlay or chaining mode.
+
+### Lab 8.2: Two Clusters Joined with Cluster Mesh
+
+> [Guide and proposed topology](guide.md#lab-82-two-clusters-joined-with-cluster-mesh) · Commands pending
+
+**Goal:** Make a Service in one cluster use backends in another
+- Give each cluster a unique name, ID and pod CIDR, then connect them
+- Mark a Service global and watch connections spread across both clusters
+- Set `affinity: local`, then make the local pods unhealthy and watch failover
+- Write a policy that admits one remote cluster's pods by the `io.cilium.k8s.policy.cluster` label
+
+**Key concepts:** clustermesh-apiserver, KVStoreMesh, global Services, affinity, cluster-aware policy, one trust domain
+
+**AWS mapping:** Pod-to-pod traffic between EKS clusters. VPC Lattice is the managed option and doesn't need routable pod ranges.
+
+### Lab 8.3: Distant Sites
+
+> [Guide and proposed topology](guide.md#lab-83-distant-sites) · Commands pending
+
+**Goal:** See how Cluster Mesh behaves over a slow and unreliable link between sites
+- Add 50-150 ms of delay and packet loss between the clusters with Linux traffic control
+- Cut the link and watch local traffic continue while remote state goes stale
+- Compare failover with the default `clustermesh.cacheTTL` of `0s` and with a TTL set
+- Restore the link and watch the clusters resync
+
+**Key concepts:** Latency between sites, partitions, stale backends, cache TTL, local affinity
+
+**AWS mapping:** Inter-Region traffic between clusters, and why multi-Region recovery needs more than routing.
+
+### Lab 8.4: Sites Behind NAT
+
+> [Guide and proposed topology](guide.md#lab-84-sites-behind-nat) · Commands pending
+
+**Goal:** Join sites whose nodes have no public addresses
+- Put each site's VM behind NAT, and see Cluster Mesh fail without node-to-node reachability
+- Join the nodes with NetBird and use reachable peer addresses as node InternalIPs
+- Optionally repeat the node-connectivity exercise with Headscale and Tailscale clients
+- Compare NetBird encryption alone with Cilium's WireGuard added
+- Measure throughput and MTU for both choices
+
+**Key concepts:** NAT traversal, underlay and overlay, WireGuard inside WireGuard, MTU
+
+**AWS mapping:** Site-to-site VPN and transit gateway connectivity between on-premises sites and VPCs.
+
+### Lab 8.5: Native Routing and Tunnel Mode over WireGuard
+
+> [Guide and proposed topology](guide.md#lab-85-native-routing-and-tunnel-mode-over-wireguard) · Commands pending
+
+
+**Status:** planned; no deployment files, commands or automated tests yet.
+
+**Goal:** Explain why working WireGuard node connectivity does not automatically provide pod connectivity, then carry the same application request with and without an extra Cilium tunnel.
+
+**Do this after:** Labs 8.1-8.4. Use three Ubuntu VMs, each running a single-node K3s cluster with Cilium. Run the local version first. An optional later deployment places the VMs in AWS, Google Cloud and Azure; these are self-managed clusters, not EKS, GKE or AKS.
+
+**Proposed topology and addresses:** each VM peers directly with the other two through a host-managed WireGuard interface. Use a separate network for VM endpoints and no direct cross-site routes to pod ranges outside WireGuard. Make the WireGuard endpoint addresses reachable before starting Kubernetes.
+
+| Site | Node InternalIP on WireGuard | Cluster pod pool | Service range |
+|---|---|---|---|
+| AWS / Pune | `172.20.0.1` | `10.10.0.0/16` | `10.43.0.0/16` |
+| Google Cloud / Frankfurt | `172.20.0.2` | `10.20.0.0/16` | `10.44.0.0/16` |
+| Azure / Virginia | `172.20.0.3` | `10.30.0.0/16` | `10.45.0.0/16` |
+
+The cloud/site names are labels in the local version. Route the actual per-node pod allocations discovered after Cilium starts; do not assume every pod pool's entire range belongs to a node in a larger cluster.
+
+**Keep constant:** cluster names/IDs and application manifests across the two runs. Use fresh clusters for each routing mode rather than assuming a live mode switch works. Disable Cilium-managed encryption in both runs so the VM WireGuard mesh is the only encryption layer. Configure the CNI to use the WireGuard node addresses and validate the actual packet path.
+
+1. **Prove node connectivity first.** Configure node-only peer AllowedIPs and routes. Check all six directed node pairs and record WireGuard handshakes. Deploy checkout in Pune, orders in Frankfurt and inventory in Virginia.
+2. **Run tunnel mode.** Configure all clusters for Cilium VXLAN and join Cluster Mesh. Verify both remote pod calls and calls through global Services. Capture on the WireGuard interface to inspect VXLAN after host-level decryption, and on the VM endpoint interface to confirm the cross-site traffic uses WireGuard.
+3. **Run native mode.** Recreate all clusters with Cilium native routing and a native routing CIDR covering the three pod pools. Add Linux routes and peer AllowedIPs for each remote node's actual pod allocation in both directions. Check forwarding and preserve pod source addresses between the clusters. Repeat the same pod and global-Service calls.
+4. **Compare captures.** Native mode should show the pod IP packet on the WireGuard interface; tunnel mode should show the node-addressed VXLAN packet containing that pod packet. The VM endpoint interface should carry encrypted WireGuard traffic in both cases. Measure usable MTU in each mode and record the results rather than assuming a fixed value.
+5. **Break only the native pod path.** Remove a remote pod route while keeping the remote node route and Cluster Mesh control-plane access. Record the failed pod call alongside successful node connectivity. Restore the route, then separately remove the remote pod prefix from AllowedIPs and observe the failure and recovery.
+6. **Separate discovery from transport.** Once native pod routing works, compare a direct pod-IP request with a global-Service request. Record the endpoints and identities supplied by Cluster Mesh; the WireGuard routes themselves do not discover Services.
+
+**Completion evidence:** successful pod and global-Service requests across the sites in both modes; interface captures showing the two packet shapes; measured MTU; and a missing-route failure that leaves node connectivity intact. Ensure no cross-site packet bypasses WireGuard. Keep test failures distinguishable from policy drops and missing Service endpoints.
+
+**Optional Geneve comparison:** after the two baseline runs, create a fresh Cluster Mesh using Geneve on every cluster. Repeat the same pod and global-Service requests over host WireGuard. Capture the Geneve packet on the WireGuard interface and compare its headers and usable MTU with VXLAN and native routing. Block Geneve UDP 6081 inside the decrypted node path while allowing the outer WireGuard traffic and control-plane connections. Demonstrate a failed pod request alongside working WireGuard node connectivity, then restore the rule. Keep the third run optional. [Cilium encapsulation](https://docs.cilium.io/en/stable/network/concepts/routing/).
+
+**Later inspection exercise:** design a separate client-to-server path through a Geneve-connected Linux inspection node, with an explicit allow/drop rule and a symmetric return path. This would illustrate appliance insertion. It would not reproduce AWS Gateway Load Balancer's metadata, load balancing or flow handling. No topology, commands or tests for that exercise are planned in this phase. [AWS target-group encapsulation](https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/target-groups.html).
+
+**Implementation work remaining:** VM provisioning and cleanup, pinned compatible versions, K3s/Cilium configuration, WireGuard key handling, endpoint reachability, application manifests, command sections and automated success/failure checks. The guide and proposed topology SVG are present. Keep keys out of Git. No cloud provisioning is part of adding this plan.
+
+**Key concepts:** native routing, pod routes, node InternalIPs, AllowedIPs, encapsulation, encryption, MTU, Cluster Mesh discovery
+
+**Cloud mapping:** identical self-managed Kubernetes networking on VMs across three providers, with the same local exercise before adding cloud routing and firewall configuration.
+
+**Background:** [TIL: self-managed VMs over WireGuard](https://til.omkarpatil.dev/k8s-multi-cluster-networking/#self-managed-vms-over-wireguard-do-you-need-another-tunnel), [Cilium routing](https://docs.cilium.io/en/stable/network/concepts/routing/), [Cluster Mesh requirements](https://docs.cilium.io/en/stable/network/clustermesh/setup/), [WireGuard routing](https://www.wireguard.com/#cryptokey-routing).
+
+---
+
+## Phase 9: Build a Container Network from First Principles (Planned)
+
+**Goal:** implement the parts that connect containers across hosts: subnet allocation, encrypted transport, routes, membership, service discovery and ingress. The finished learning project is a small network controller plus DNS/proxy integration, not a container scheduler.
+
+**Status:** learning path and guide explanations only. No deployment files, controller code, commands or automated tests exist yet.
+
+**Prerequisites and order:** work through Phase 1, Phase 3's basic routing/return paths, and [Lab 7.1's routing and NAT concepts](guide.md#lab-71-an-instance-in-two-subnets-that-routes-and-nats). Phase 9 is a separate foundations track; it can precede Phase 8 and does not require Kubernetes or BGP. Return to Lab 8.5 afterward to compare this container network with Kubernetes/Cilium.
+
+**Environment:** start with two isolated Linux hosts in the Ubuntu lab environment, then add a third. Use local network namespaces or containers for the early manual packet exercises; use three VMs when running independent Docker daemons and the controller. All stages reuse [one proposed topology](guide.md#phase-9-build-a-container-network-from-first-principles). Finalize resource limits before provisioning.
+
+**Scope:** build the management logic yourself, while using Linux, WireGuard, Docker, CoreDNS and Caddy for their existing functions. Begin with one trusted inventory and registry; distributed membership, automated NAT traversal and real cloud deployment are extensions. Do not begin with a gossip protocol, custom cryptography or multi-region databases.
+
+### Before Lab 9.1: WireGuard, then NetBird
+
+Start with host networking before the container project. Keep the same local VMs and repeat the same connectivity checks:
+
+1. **Plain WireGuard:** connect two hosts, then add a third peer. Configure keys, endpoint addresses, routes and AllowedIPs manually. Route one additional subnet through a peer and inspect keepalives behind NAT.
+2. **NetBird, main managed-mesh exercise:** use a separate run to enroll the same hosts through NetBird. Test membership, endpoint changes, access policies, subnet routing and direct versus relayed connectivity. Interrupt control services and compare existing traffic with new enrollment. Explain which manual WireGuard jobs the management, signaling and relay components perform.
+3. **Headscale, optional comparison:** repeat selected checks with Headscale and Tailscale clients. Compare the component roles and operational behavior; completing this comparison is not a prerequisite for the project.
+4. **Build the project:** return to plain WireGuard for Labs 9.1-9.8. Use what the NetBird exercise taught you when designing your own controller and membership records.
+
+Run each network setup separately to avoid competing routes. Save the manual configuration and observations before replacing it. All three preparatory exercises remain planned; commands and tests are pending. [Guide](guide.md#before-lab-91-wireguard-then-netbird), [NetBird architecture](https://docs.netbird.io/about-netbird/how-netbird-works), [Headscale](https://github.com/juanfont/headscale).
+
+### Lab 9.1: Route Between Two Container Networks
+
+> [Guide](guide.md#lab-91-route-between-two-container-networks) · Commands pending
+
+**Goal:** Carry a request between containers on different hosts using plain Linux routes.
+
+**Build:** Build one Docker bridge per host with unique subnets. Inspect container interfaces, veth pairs, bridge gateways, Linux routes, forwarding and firewall rules. Keep the caller's container source address across the host boundary.
+
+**Break:** Remove the return route; distinguish an outgoing request from a completed exchange.
+
+**Done when:** A successful direct container-IP request plus captures on the container, bridge and host interfaces.
+
+### Lab 9.2: Encrypt the Same Path with WireGuard
+
+> [Guide](guide.md#lab-92-encrypt-the-same-path-with-wireguard) · Commands pending
+
+**Goal:** Carry the same container-IP request through one WireGuard peer connection.
+
+**Build:** Generate keys locally on both nodes, exchange public keys over the administrative channel, and configure endpoint addresses, AllowedIPs, routes and forwarding. Keep the existing application addresses.
+
+**Break:** Break the endpoint, public key and remote prefix independently; inspect handshakes before blaming application code.
+
+**Done when:** A working request, a decrypted inner packet on the WireGuard interface and encrypted UDP on the host endpoint interface.
+
+### Lab 9.3: Grow to Three Peers and Allocate Subnets
+
+> [Guide](guide.md#lab-93-grow-to-three-peers-and-allocate-subnets) · Commands pending
+
+**Goal:** Add a third node without overlapping container addresses.
+
+**Build:** Give every node a stable identity and a unique subnet. Build all three pairwise WireGuard connections. Store allocations in an inventory and reject duplicate node IDs, keys and conflicting subnets.
+
+**Break:** Try enrolling a node whose subnet overlaps an existing allocation; reject it before changing live routing.
+
+**Done when:** All six directed node-pair container calls work; adding node C leaves A-to-B traffic working.
+
+### Lab 9.4: Write a Small Network Controller
+
+> [Guide](guide.md#lab-94-write-a-small-network-controller) · Commands pending
+
+**Goal:** Turn the known-working manual configuration into repeatable desired-state reconciliation.
+
+**Build:** Write a small Go controller that reads the inventory, observes peer/routes state, prints a change plan and applies only owned changes. Reuse WireGuard and Linux networking tools or libraries; do not implement encryption.
+
+**Break:** Delete an owned route and restart the controller; verify repair and preservation of unrelated host routes.
+
+**Done when:** A second apply makes no changes; drift is repaired; an invalid inventory leaves the working configuration intact.
+
+### Lab 9.5: Discover Peers Through Trusted Membership
+
+> [Guide](guide.md#lab-95-discover-peers-through-trusted-membership) · Commands pending
+
+**Goal:** Add a node without manually editing every existing peer configuration.
+
+**Build:** Start with one administrative registry and approved enrollment over SSH or another authenticated channel. Publish node ID, public key, endpoint, subnet and record version. Have controllers fetch updates and reconcile them.
+
+**Break:** Change an approved node endpoint, reject an unknown key, and stop the registry while existing application calls continue.
+
+**Done when:** Approved node changes reach all controllers; unapproved records are rejected; last-known-good configuration survives a registry outage.
+
+### Lab 9.6: Discover Services with DNS
+
+> [Guide](guide.md#lab-96-discover-services-with-dns) · Commands pending
+
+**Goal:** Call orders by a stable name while its container address changes.
+
+**Build:** Build a service catalog from explicit registrations first, then Docker events plus a full rescan on startup/reconnect. Generate CoreDNS records for a local lab zone, configure container resolvers, and set a deliberate DNS TTL.
+
+**Break:** Recreate orders with another address and observe the interval between registration, record update and client cache expiry.
+
+**Done when:** A cold client resolves the new address and calls it; stale DNS, routing failure and an unhealthy backend are diagnosed separately.
+
+### Lab 9.7: Publish an Ingress Route
+
+> [Guide](guide.md#lab-97-publish-an-ingress-route) · Commands pending
+
+**Goal:** Reach a private service through an HTTP reverse proxy, then add local HTTPS.
+
+**Build:** Run Caddy on an ingress node and generate a hostname-to-backend configuration from the service catalog. Begin with HTTP on the isolated lab network, then configure a local certificate authority and explicit client trust.
+
+**Break:** Move orders to another host and stop one backend; observe proxy update and configured health behavior.
+
+**Done when:** A client outside the container network reaches the service through ingress; the cross-host backend hop stays inside WireGuard.
+
+### Lab 9.8: Test NAT, Partitions and Key Changes
+
+> [Guide](guide.md#lab-98-test-nat-partitions-and-key-changes) · Commands pending
+
+**Goal:** Explain which component fails when endpoints, routes, membership or service state become unavailable.
+
+**Build:** Put one site behind a separate NAT router, initiate toward a reachable peer, and inspect keepalives and endpoint changes. Add link delay, partitions, a coordinated key change and explicit peer revocation. Record unsupported NAT cases.
+
+**Break:** Block UDP, remove a pod-independent container route, stop DNS, stale the registry, and revoke one peer, one change at a time.
+
+**Done when:** A failure report identifies handshake, forwarding, discovery, DNS and ingress symptoms separately and demonstrates recovery.
+
+**Final demonstration:** from an outside client, resolve the ingress name, call checkout, have checkout resolve and call a remote orders instance, then move orders and recover from an intentional failure. Explain the DNS answers, selected peer, route, packet addresses and proxy backend at every hop. Save captures and state snapshots; do not infer learner understanding from deployment success alone.
+
+**Later extension:** place the same self-managed hosts in AWS, Google Cloud and Azure. First prove the local network and failure behavior; provider firewalls, NAT and latency then become additional variables. Uncloud can serve as a comparison after the implementation, not as the lab's required platform.
+
+---
+
 ## Next Step: Anycast at Internet Scale
 
 - **Article:** [Learn BGP and Anycast with a Lab You Can Break](https://www.antonu.org/posts/lab-network-bgp/) by Anton Ustyuzhanin

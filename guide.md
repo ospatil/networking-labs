@@ -8,7 +8,7 @@
 | 🗺 **guide.md** | ← You are here: topology diagrams for every lab, with explanations being added |
 | 📖 **[README.md](README.md)** | VM setup and step-by-step lab commands |
 
-The explanations are complete for Phase 1, the Phase 3 and Phase 4 introductions, Lab 3.4, Lab 5.8 and Phase 7. The remaining lab sections are outlines with topology diagrams.
+The explanations are complete for Phase 1, the Phase 3 and Phase 4 introductions, Lab 3.4, Lab 5.8 and Phase 7. The remaining sections in Phases 1-7 are outlines with topology diagrams. Phase 8 has design explanations and proposed topologies; its deployment commands and automated tests are not implemented. Phase 9 is a separate foundations path with design explanations and a shared proposed topology; it can precede Phase 8.
 
 ## Contents
 
@@ -19,6 +19,8 @@ The explanations are complete for Phase 1, the Phase 3 and Phase 4 introductions
 - [Phase 5: AWS Direct Connect Simulation](#phase-5-aws-direct-connect-simulation)
 - [Phase 6: Advanced Topics](#phase-6-advanced-topics)
 - [Phase 7: More Routing Patterns](#phase-7-more-routing-patterns)
+- [Phase 8: Kubernetes Networking Across Sites](#phase-8-kubernetes-networking-across-sites)
+- [Phase 9: Build a Container Network from First Principles](#phase-9-build-a-container-network-from-first-principles)
 
 ---
 
@@ -683,3 +685,291 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
 - **What MetalLB adds over this simulation:** it chooses an owner for each service IP, notices when that node fails, and moves the IP. kube-proxy's rules accept traffic for the service IP on the node, so MetalLB doesn't add the IP to a network interface. In the lab, the IP sits on an interface, and you move it by hand.
 
 </details>
+
+
+---
+
+## Phase 8: Kubernetes Networking Across Sites
+
+You want `checkout` in Pune to call `orders` in Frankfurt when Pune's local backends are unavailable. Start with a working Service inside one cluster, then add remote discovery, a distant link and encrypted node connectivity. The last lab compares two ways to carry pod packets through a WireGuard mesh.
+
+**Status:** design explanations and proposed topologies only. There are no Phase 8 deployment files, command sections or automated tests yet. All observations described here are expectations to check during implementation. The repo remains on hold; these sections do not record completed exercises.
+
+**Environment:** Labs 8.1-8.3 are planned inside the Ubuntu lab VM using containerized K3s nodes. Labs 8.4-8.5 use separate VMs per site. Finalize the container runner and pin compatible K3s/Cilium versions before implementation. Lab 8.1 needs at least two nodes to observe traffic crossing a node boundary.
+
+- [Lab 8.1: One K3s Cluster on Cilium](#lab-81-one-k3s-cluster-on-cilium)
+- [Lab 8.2: Two Clusters Joined with Cluster Mesh](#lab-82-two-clusters-joined-with-cluster-mesh)
+- [Lab 8.3: Distant Sites](#lab-83-distant-sites)
+- [Lab 8.4: Sites Behind NAT](#lab-84-sites-behind-nat)
+- [Lab 8.5: Native Routing and Tunnel Mode over WireGuard](#lab-85-native-routing-and-tunnel-mode-over-wireguard)
+
+### Lab 8.1: One K3s Cluster on Cilium
+
+> [Learning objectives](learning-plan.md#lab-81-one-k3s-cluster-on-cilium) · Commands pending
+
+**The idea:** keep a Service working while Cilium takes over pod networking and Service forwarding in one K3s cluster. Use two nodes so the connection crosses a real node network boundary.
+
+![Proposed Lab 8.1: checkout on a K3s server reaches orders on an agent node. Cilium translates the Service on the source node and delivers the packet on the destination. Compare the same node link before and after enabling Cilium WireGuard.](diagrams/lab8.1-cilium.svg)
+
+**Concepts**
+
+- **CNI (Container Network Interface):** the interface used to configure pod networking. Cilium replaces K3s's bundled Flannel networking in this design.
+- **eBPF (extended Berkeley Packet Filter):** Linux kernel programs through which Cilium implements forwarding and policy. With kube-proxy replacement, Cilium also translates Service addresses to backend addresses.
+- **MTU (maximum transmission unit):** the largest IP packet an interface can send without fragmentation. Tunnel headers consume part of the available space.
+
+**How it works:** `checkout` opens a connection to the `orders` Service. Cilium on the source node selects the remote backend and forwards the packet to the agent node. Repeat after enabling Cilium WireGuard. Compare captures on the node interfaces and measure the usable MTU; keep the application and placement constant.
+
+**Service forwarding and encryption are separate settings.** A working Service does not demonstrate that its packets are encrypted. Check the actual cross-node capture.
+
+**In AWS:** standard EKS on EC2 allows customer-operated Cilium. Auto Mode excludes alternate CNIs. This lab uses self-managed K3s rather than either EKS mode. [EKS CNI restrictions](https://docs.aws.amazon.com/eks/latest/userguide/alternate-cni-plugins.html).
+
+### Lab 8.2: Two Clusters Joined with Cluster Mesh
+
+> [Learning objectives](learning-plan.md#lab-82-two-clusters-joined-with-cluster-mesh) · Commands pending
+
+**The idea:** Pune's caller keeps using its local Service name while Cilium selects an `orders` backend in either Pune or Frankfurt.
+
+![Proposed Lab 8.2: Pune and Frankfurt exchange Cluster Mesh state. Pune checkout calls its local orders Service, prefers local orders pods and sends new calls to Frankfurt when Pune has no healthy orders backends. Each cluster deploys its own policy.](diagrams/lab8.2-clustermesh.svg)
+
+**Concepts**
+
+- **Cluster Mesh:** Cilium's exchange of endpoint, Service and identity state across clusters. It needs a working node network underneath it.
+- **Global Service:** a Service with the same name and namespace in each participating cluster, annotated for Cilium to share backends.
+- **Local affinity:** a preference for healthy backends in the calling cluster, with remote endpoints used when no healthy local backend remains.
+
+**How it works:** give Pune and Frankfurt unique cluster identities and pod ranges. Join Cluster Mesh, then mark the `orders` Service global in both clusters. First observe calls across the backends. Set local affinity, remove Pune's ready backends and check which backend receives each new connection. Apply a policy in Frankfurt that allows Pune's checkout identity and test an unauthorized caller separately.
+
+**Discovery does not install the destination's policy.** Endpoint identities are shared, but policy manifests must be applied in each cluster that needs them. Keep endpoint selection, transport and policy failures separate when diagnosing a failed call.
+
+**In AWS:** the same distinction applies between two EKS clusters: connecting VPCs does not publish remote Service endpoints. See [the TIL multi-cluster guide](https://til.omkarpatil.dev/k8s-multi-cluster-networking/) for the EKS and service-gateway alternatives.
+
+### Lab 8.3: Distant Sites
+
+> [Learning objectives](learning-plan.md#lab-83-distant-sites) · Commands pending
+
+**The idea:** repeat the cross-cluster request after adding delay, packet loss and a complete link failure. Compare the application path with the state-sync path.
+
+![Proposed Lab 8.3: Pune serves checkout and orders locally while Frankfurt supplies remote orders backends. The link between sites can be delayed, lose packets or be cut. Compare local traffic, remote traffic and retained endpoint state with zero or finite cache TTL.](diagrams/lab8.3-distant-sites.svg)
+
+**Concepts**
+
+- **Network partition:** the sites cannot communicate, even if the processes at both sites keep running.
+- **Cache TTL (time to live):** the duration after which retained remote Service information expires. Cilium's default cache TTL is zero, meaning the retained state does not expire.
+- **Explained earlier:** [global Services and local affinity](#lab-82-two-clusters-joined-with-cluster-mesh).
+
+**How it works:** add delay and loss only to traffic crossing the emulated site link. Record local and remote request latency, then cut the link. Observe Pune's local calls, remote-call failures and cached Frankfurt endpoints independently. Repeat with a finite cache TTL and restore the link to check state recovery.
+
+**A cached endpoint is not proof of a reachable backend.** Local affinity can keep calls local while healthy Pune backends exist. After Pune loses those backends, retained Frankfurt endpoints can still be selected even though the site link is down.
+
+**In AWS:** use the same distinction when evaluating regional recovery: selecting a remote endpoint does not make its network path or application dependencies healthy. [EKS recovery concerns](https://til.omkarpatil.dev/aws-eks-multi-clusters/#multi-region-recovery-needs-more-than-routing).
+
+### Lab 8.4: Sites Behind NAT
+
+> [Learning objectives](learning-plan.md#lab-84-sites-behind-nat) · Commands pending
+
+**The idea:** connect two cluster sites whose nodes initially cannot reach each other's private addresses. Give each node a reachable NetBird peer address before asking Cluster Mesh to exchange traffic. Headscale with Tailscale clients is an optional comparison.
+
+![Proposed Lab 8.4: separate Pune and Frankfurt VMs sit behind NAT and run NetBird clients. NetBird control services manage membership and signaling; the clients carry encrypted traffic between sites. Record whether the path is direct or relayed before measuring MTU or adding Cilium encryption.](diagrams/lab8.4-nat-sites.svg)
+
+**Concepts**
+
+- **NAT (network address translation):** a gateway rewrites private endpoint addresses as packets leave a site. A remote node cannot assume that the original private address is reachable.
+- **NetBird:** its clients use WireGuard for encrypted peer connections, with management, signaling and relay services supplying coordination and connectivity support. [Component roles](https://docs.netbird.io/about-netbird/how-netbird-works).
+- **Node InternalIP:** the address Kubernetes advertises for a node. Choose an address that the remote nodes can actually reach.
+
+**How it works:** first demonstrate the missing private-node path. Enroll the nodes in NetBird and configure the cluster to use reachable peer addresses. Recheck node connectivity and Cluster Mesh before testing application calls. Record whether clients communicate directly or through a relay, since that changes the path being measured.
+
+**Managed peer networking does not require extra Cilium encryption.** With tunnel-mode Cilium, the pod wrapper can travel inside the already encrypted NetBird connection. Compare that baseline with Cilium-managed encryption added, and measure the MTU in both configurations. [Lab 8.5](#lab-85-native-routing-and-tunnel-mode-over-wireguard) separately asks whether the pod wrapper itself is needed.
+
+**In AWS:** a routed VPN and a service gateway solve different problems: the VPN supplies network reachability, while a service gateway forwards selected calls. This lab tests the node-network approach.
+
+### Lab 8.5: Native Routing and Tunnel Mode over WireGuard
+
+> [Learning objectives and address plan](learning-plan.md#lab-85-native-routing-and-tunnel-mode-over-wireguard) · Commands pending
+
+**The idea:** keep the same three VMs and application calls, but change whether Cilium wraps pod packets before WireGuard carries them. The local version uses Pune, Frankfurt and Virginia as site labels. A later version can place those self-managed VMs in three cloud providers.
+
+![Proposed Lab 8.5: three K3s VMs peer through host WireGuard, at 172.20.0.1, .2 and .3, with distinct pod pools 10.10, 10.20 and 10.30. Native mode carries pod IP packets directly inside WireGuard and needs peer pod routes. Tunnel mode adds VXLAN inside WireGuard and needs node routes. Removing a native pod route should break the pod call while node reachability remains.](diagrams/lab8.5-wireguard-routing.svg)
+
+**Concepts**
+
+- **Native routing:** Cilium sends the pod IP packet through Linux routing without a VXLAN or Geneve wrapper. The network must carry the remote pod ranges.
+- **Tunnel mode:** Cilium puts the pod packet inside a node-addressed packet. WireGuard can then carry that packet using only node routes.
+- **AllowedIPs:** WireGuard's mapping of address ranges to peers. It selects a peer for outgoing packets and checks source addresses on received packets. Linux routes must also send the destinations to WireGuard.
+- **Explained earlier:** [MTU and Service forwarding](#lab-81-one-k3s-cluster-on-cilium), [Cluster Mesh discovery](#lab-82-two-clusters-joined-with-cluster-mesh).
+
+**How it works:** use fresh clusters for each routing mode and keep Cilium-managed encryption disabled. Host WireGuard supplies encryption in both runs.
+
+1. Establish node-only routes and peer AllowedIPs. Check every pair of node addresses.
+2. In tunnel mode, join Cluster Mesh and call remote pods and global Services. On the WireGuard interface, look for the node-addressed VXLAN packets.
+3. Recreate the clusters in native mode. Add routes and peer AllowedIPs for the actual remote node pod allocations, in both directions. Configure the native routing CIDR, forwarding and source-address preservation. Repeat the calls; look for pod-addressed packets on the WireGuard interface.
+4. In both modes, capture the VM endpoint interface to confirm that cross-site application traffic travels through encrypted WireGuard. Compare the measured usable MTU.
+5. Remove only a native pod route, keeping the node route intact. Check that the pod call fails while node connectivity remains. Restore the route, then repeat with the remote pod prefix removed from AllowedIPs.
+
+**WireGuard node connectivity does not imply pod connectivity.** Native mode avoids the extra pod wrapper by making pod routes part of your network's configuration. Tunnel mode lets Cilium handle remote pod delivery over the node network. Neither host routes nor WireGuard discover Kubernetes Services; Cluster Mesh supplies its endpoint and identity state separately.
+
+<details>
+<summary>Optional: repeat Lab 8.5 with Geneve</summary>
+
+You want to distinguish the job of the pod wrapper from the encryption supplied by host WireGuard. Use the same proposed topology and application calls, but recreate all clusters with Cilium's Geneve tunnel protocol.
+
+| Mode | Packet visible on the WireGuard interface |
+|---|---|
+| Native routing | Original pod IP packet |
+| VXLAN | Node-addressed VXLAN packet containing the pod packet |
+| Geneve | Node-addressed Geneve packet containing the pod packet |
+
+Inspect the headers and measure usable MTU for each run. Geneve uses UDP 6081 by default in Cilium. Block that inner tunnel traffic after WireGuard decryption, leaving the outer WireGuard transport and Cluster Mesh control-plane path available. Check that the pod call fails while node connectivity remains, then restore the rule. [Cilium encapsulation](https://docs.cilium.io/en/stable/network/concepts/routing/).
+
+**A working WireGuard peer does not prove the inner tunnel is permitted.** Distinguish the encrypted outer transport from the decrypted Geneve packet when choosing capture points and firewall rules.
+
+AWS Gateway Load Balancer also uses Geneve to exchange packets with inspection appliances. A later Linux inspection exercise could demonstrate the packet path, but would need separate work to reproduce AWS-specific metadata or flow behavior. [AWS encapsulation](https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/target-groups.html).
+
+</details>
+
+**In AWS:** these are self-managed K3s VMs, not EKS clusters. Keeping that distinction explicit avoids applying managed-CNI restrictions to a cluster whose network you operate yourself.
+
+### Phase 8 references
+
+These explanations describe planned observations, not measured results. Technical sources were checked on 2026-11-20:
+
+- [Cilium on K3s](https://docs.cilium.io/en/stable/installation/k3s/), [routing modes](https://docs.cilium.io/en/stable/network/concepts/routing/) and [Cluster Mesh requirements](https://docs.cilium.io/en/stable/network/clustermesh/setup/).
+- [Global Services](https://docs.cilium.io/en/stable/network/clustermesh/global-services/), [affinity](https://docs.cilium.io/en/stable/network/clustermesh/affinity/) and [policy scope](https://docs.cilium.io/en/stable/network/clustermesh/policy/).
+- [WireGuard routing](https://www.wireguard.com/#cryptokey-routing), [Headscale](https://github.com/juanfont/headscale) and [Tailscale connection types](https://tailscale.com/docs/reference/connection-types).
+
+
+---
+
+## Phase 9: Build a Container Network from First Principles
+
+You want checkout on one host to call orders on another through a private encrypted network, then keep the application working when addresses change. Build that path in layers. Keep the same hosts and applications while adding one mechanism at a time.
+
+**Status:** planned learning path with explanations, not runnable exercises. Deployment commands, controller code and automated tests are pending. No Phase 9 exercise has been run.
+
+**Where to start:** Phase 1, basic routing in Phase 3 and [Lab 7.1's NAT explanation](#lab-71-an-instance-in-two-subnets-that-routes-and-nats) supply the prerequisites. This track can come before Phase 8. Start manually; introduce a small Go controller only after you can inspect the routes and peer configuration yourself.
+
+**Shared proposed topology:** all eight labs evolve the same network. Begin with A and B; add C in Lab 9.3. Each host owns a distinct container subnet. Endpoint addresses belong to a separate lab transport network and must not overlap these ranges. A registry publishes approved machine records; a service catalog publishes application endpoints. These are different records even if the first implementation stores both in files.
+
+![Proposed Phase 9 topology: three Docker hosts A, B and C own distinct container subnets and connect through pairwise WireGuard links. A trusted registry supplies node membership to host controllers. An outside client reaches an ingress proxy on A; checkout on A resolves orders through lab DNS and calls orders on B over WireGuard. DNS and membership distribute metadata; application traffic crosses the host mesh.](diagrams/phase9-container-network.svg)
+
+| Host | Container subnet | Initial application |
+|---|---|---|
+| A | `10.210.1.0/24` | checkout + ingress |
+| B | `10.210.2.0/24` | orders |
+| C | `10.210.3.0/24` | second orders replica |
+
+**Per-lab evidence:** predict the path, configure it, capture a successful request, introduce the named fault, explain the failure and restore the path. Keep expected and observed results separate. Add automated checks only as each lab becomes runnable.
+
+### Before Lab 9.1: WireGuard, then NetBird
+
+**Start with hosts only.** Manually connect two VMs using WireGuard, then add the third. Inspect public keys, endpoints, AllowedIPs, Linux routes, handshakes and the packet path. Add a routed subnet before adding Docker, so node reachability and subnet reachability are separate observations.
+
+**Use NetBird as the main managed-mesh exercise.** Reuse the hosts in a separate setup and enroll them through NetBird. Repeat endpoint changes, access-policy checks, subnet routing and the NAT exercise. Identify the client, management, signal and relay roles. Compare direct and relayed paths, then interrupt coordination and observe which existing connections and new configuration operations still work. Record the results rather than assuming control-service loss means immediate forwarding loss. [NetBird architecture](https://docs.netbird.io/about-netbird/how-netbird-works).
+
+**Headscale is a secondary, optional comparison.** Headscale implements a self-hosted Tailscale control server and uses Tailscale clients. Repeat only the checks needed to compare membership, policy and connectivity with NetBird. You can continue the project without completing this comparison. [Headscale](https://github.com/juanfont/headscale).
+
+**Return to plain WireGuard for the implementation.** Labs 9.1-9.8 build your own container routing and management logic. NetBird supplies a concrete example of the jobs that your smaller controller will gradually take on. Run the network variants separately and keep the administrative path available during changes.
+
+### Lab 9.1: Route Between Two Container Networks
+
+> [Objectives and completion evidence](learning-plan.md#lab-91-route-between-two-container-networks) · Commands pending
+
+**The idea:** make checkout on node A call orders on node B before adding encryption, DNS or automation.
+
+**Concepts:** a veth pair connects a container network namespace to its host bridge. The bridge gateway passes packets for remote subnets to Linux routing. A route to node B's container subnet supplies the next hop; forwarding rules decide whether Linux may pass the packet.
+
+**How it works:** allocate the distinct subnets in the shared topology, permit the intended bridge-to-host forwarding, and install routes in both directions. Use a user-defined Docker bridge and verify the chosen Docker version's direct-routing/firewall behavior. Do not infer container reachability from successful host pings.
+
+**A return route is part of the connection.** Remove node B's route back to node A's container subnet. Capture the outgoing request and the missing or misrouted reply separately.
+
+### Lab 9.2: Encrypt the Same Path with WireGuard
+
+> [Objectives and completion evidence](learning-plan.md#lab-92-encrypt-the-same-path-with-wireguard) · Commands pending
+
+**The idea:** encrypt the connection from Lab 9.1 while leaving checkout and orders unchanged.
+
+**Concepts:** the private key stays on its node; a configured peer public key identifies the remote node. The endpoint is the address and UDP port used to contact that peer. AllowedIPs selects an outgoing peer by destination and checks the source address on received packets.
+
+**How it works:** route the remote container subnet to WireGuard and associate that subnet with the remote peer. Capture the same request on the bridge, WireGuard and endpoint interfaces. Keep the endpoint itself reachable outside the WireGuard route, so the encrypted packet has a usable transport path.
+
+**A recent handshake does not prove container forwarding works.** Remove the container prefix from AllowedIPs without deleting the peer, then compare handshake state with the failed request.
+
+### Lab 9.3: Grow to Three Peers and Allocate Subnets
+
+> [Objectives and completion evidence](learning-plan.md#lab-93-grow-to-three-peers-and-allocate-subnets) · Commands pending
+
+**The idea:** add inventory on node C and make checkout reach both orders and inventory over direct peer connections.
+
+**Concepts:** node identity, transport endpoint and container subnet are separate fields. An endpoint can change while a node keeps its identity and allocated subnet. A full mesh of three nodes has three pairwise connections.
+
+**How it works:** keep an explicit inventory of nodes, public keys, endpoints and assigned container subnets. Allocate one subnet per host and check overlaps with host networks as well as other container ranges. Each node gets routes and peer permissions for both remote subnets.
+
+**Subnet uniqueness is a property you must enforce.** Have the allocator reject a conflicting third-node allocation. Keep allocation durable so a controller restart cannot accidentally assign an existing subnet to another node.
+
+### Lab 9.4: Write a Small Network Controller
+
+> [Objectives and completion evidence](learning-plan.md#lab-94-write-a-small-network-controller) · Commands pending
+
+**The idea:** automate the configuration you can already explain and inspect by hand.
+
+**Concepts:** desired state describes the intended peers and routes. Observed state describes what the kernel currently has. Reconciliation computes the changes needed to make the observed state match the desired state.
+
+**How it works:** start with a local inventory file and a Go program that prints its proposed changes. Add apply support after checking the plan against the manual setup. Record which interface, routes and firewall rules the controller owns; validate the whole inventory before applying changes.
+
+**Re-running apply should not rebuild a healthy network.** Test an unchanged second apply, a missing route, a controller restart and a malformed inventory. Keep the management path available even when application configuration is rejected.
+
+### Lab 9.5: Discover Peers Through Trusted Membership
+
+> [Objectives and completion evidence](learning-plan.md#lab-95-discover-peers-through-trusted-membership) · Commands pending
+
+**The idea:** let the node controllers learn about an approved third node from membership records.
+
+**Concepts:** peer discovery distributes approved node information; it does not decide who should be trusted. Endpoint discovery finds a usable address for a known peer. A heartbeat describes recent liveness, while authorization decides whether the peer belongs in the network.
+
+**How it works:** use one registry first, even though an eventual platform could distribute membership state. Enroll nodes through an authenticated administrative channel, publish their public metadata and have controllers reconcile versioned snapshots. Keep private keys on the owning node. Separate a temporarily unreachable member from an explicitly revoked member.
+
+**A new address must not imply a new trusted identity.** Test an endpoint update for an approved node, an unknown public key and an unavailable registry. Preserve existing working peers during a temporary registry failure.
+
+### Lab 9.6: Discover Services with DNS
+
+> [Objectives and completion evidence](learning-plan.md#lab-96-discover-services-with-dns) · Commands pending
+
+**The idea:** replace the literal orders IP in checkout with a name such as orders.lab.test.
+
+**Concepts:** a service catalog maps a service name to current endpoints. DNS publishes address records from that catalog. DNS TTL controls how long a resolver may cache an answer; it is separate from membership expiry and application health checks.
+
+**How it works:** manually register the first endpoint, generate a CoreDNS hosts file, and point the caller at the lab DNS server. Then replace manual registration with Docker observation and resynchronization. Recreate orders, update its catalog entry and compare authoritative answers with cached client answers.
+
+**Returning several addresses does not implement application retries.** Record what the actual client does with multiple addresses and a failed endpoint. Keep endpoint health and stale-record cleanup explicit. [CoreDNS hosts plugin](https://coredns.io/plugins/hosts/).
+
+### Lab 9.7: Publish an Ingress Route
+
+> [Objectives and completion evidence](learning-plan.md#lab-97-publish-an-ingress-route) · Commands pending
+
+**The idea:** an outside client uses orders.lab.test without knowing the service's private container IP.
+
+**Concepts:** external DNS points the client at ingress. The reverse proxy accepts that connection and opens a separate connection to a selected backend. TLS (Transport Layer Security) certificates authenticate the HTTPS endpoint to the client; WireGuard separately protects the cross-host network hop.
+
+**How it works:** generate a Caddy configuration from the catalog, validate it and reload it when backend state changes. Start with plain HTTP to isolate proxy/routing problems. Then use local HTTPS and configure trust in the test client. A later cloud extension can use a real domain and public certificate issuance.
+
+**Ingress is a separate client of the private network.** Capture client-to-proxy and proxy-to-backend connections independently. Define health checks explicitly and test a failed backend. [Caddy reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy), [HTTPS and local trust](https://caddyserver.com/docs/automatic-https).
+
+### Lab 9.8: Test NAT, Partitions and Key Changes
+
+> [Objectives and completion evidence](learning-plan.md#lab-98-test-nat-partitions-and-key-changes) · Commands pending
+
+**The idea:** use failures to prove that you understand each layer rather than treating one successful request as proof of the whole platform.
+
+**Concepts:** NAT changes the endpoint visible to a remote peer. Keepalives can maintain an existing NAT mapping. They do not guarantee that arbitrary pairs of restrictive NATs can communicate. Key changes require trusted configuration updates; revocation must remove the peer from configurations rather than just hide its DNS name.
+
+**How it works:** test one node behind NAT against a reachable peer before attempting two restricted sites. Record a connectivity matrix. Exercise stale endpoints, missing routes, DNS loss, a registry partition and a key change independently. Treat coordinated key replacement as a potentially disruptive operation and measure the effect.
+
+**A discovery outage and a forwarding outage are different failures.** Existing peer configuration may keep carrying traffic while new membership changes cannot propagate. Explain that result with captures and state snapshots. Automated NAT hole punching or relay infrastructure is an optional extension after the basic path works.
+
+### Phase 9 references
+
+Technical mechanisms checked against primary documentation on 2026-11-20. Registry design, controller language and exercise order are choices for this learning project, not claims about Uncloud internals.
+
+- [Docker bridge networks](https://docs.docker.com/engine/network/drivers/bridge/) and [packet filtering/direct routing](https://docs.docker.com/engine/network/packet-filtering-firewalls/).
+- [WireGuard cryptokey routing](https://www.wireguard.com/#cryptokey-routing) and [keepalives](https://www.wireguard.com/quickstart/).
+- [CoreDNS hosts plugin](https://coredns.io/plugins/hosts/), [Caddy reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) and [automatic HTTPS](https://caddyserver.com/docs/automatic-https).
