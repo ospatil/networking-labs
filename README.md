@@ -1223,6 +1223,8 @@ sudo containerlab deploy -t lab7.2-multicast.clab.yml
 
 **Key exercise: join, send, receive.** Use three terminals. Join the group on `rcv1`, start the sender, then look at the state on `r2`:
 
+The stream uses UDP destination port `5000` at multicast group `239.1.1.1`. Both scripts must use the same port; it is an application choice, not a fixed multicast port. In the receiver command, `10.2.0.11` selects the local interface on which to join the group. See the [guide's protocol explanation](guide.md#lab-72-ip-multicast) for how UDP, IGMP and PIM fit together.
+
 ```bash
 sudo docker exec -it clab-lab7-2-multicast-rcv1 python3 /mcast.py recv 239.1.1.1 5000 10.2.0.11
 sudo docker exec -it clab-lab7-2-multicast-sender python3 /mcast.py send 239.1.1.1 5000

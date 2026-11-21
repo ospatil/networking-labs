@@ -576,6 +576,9 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
 **Concepts**
 
 - **Multicast group:** an address in 224.0.0.0/4 that names a stream rather than a host. The range 239.0.0.0/8 is set aside for use inside one organization. This lab uses 239.1.1.1.
+- **UDP and ports:** IP multicast describes where packets go. Our application carries its messages in UDP, addressed to `239.1.1.1:5000`. The group is the destination IP; `5000` is the destination UDP port chosen for this lab. Multicast has no fixed port. The sender's source port is assigned by the OS because the script doesn't bind one.
+  - The receiver both joins the IP group on its receiving interface and binds a socket to UDP port `5000`. Group membership tells the network where to deliver packets; the UDP port lets the receiving host deliver them to an application. IGMP reports and multicast routing entries don't include UDP ports.
+  - UDP provides no acknowledgements, retransmissions or ordering guarantees. Ordinary TCP connections are between two endpoints and don't support IP multicast.
 - **IGMP (Internet Group Management Protocol):** how a host tells the router on its subnet which groups it wants.
   - The host sends a membership report when it joins a group.
   - One router on the subnet acts as the querier. It asks regularly which groups still have members, and members report again.
@@ -593,12 +596,14 @@ Three patterns outside the Direct Connect path. Each one is built from pieces th
   - After the first query, the switch keeps flooding for the query's maximum response time, which gives members time to report. In this lab, `sw` floods for about 10 seconds after hearing `r2`'s first query.
 - **Explained in earlier labs:** [broadcast and flooding](#lab-12-l2-connectivity).
 
+**Which protocol is on the wire?** The stream is `IPv4 → UDP → application message`. IGMP membership messages and PIM tree-building messages run directly over IP, without TCP or UDP headers, so neither uses a transport port. In an IPv4 header, the protocol numbers are `17` for UDP, `2` for IGMP and `103` for PIM; these numbers identify protocols, not ports.
+
 **How it works:** `rcv1` joins 239.1.1.1, then `sender` starts sending.
 
 1. `rcv1`'s kernel sends an IGMP membership report for 239.1.1.1.
 2. `sw` records `rcv1`'s port for the group in its MDB. `r2` records that its `eth2` subnet has a member.
 3. `r2` sends a PIM join for (\*, 239.1.1.1) towards the RP. `r1` adds its `eth2`, the link to `r2`, to the group's outgoing interfaces.
-4. `sender` sends to 239.1.1.1. `r1` is both the RP and the sender's first router, so it forwards the packets down the tree to `r2`.
+4. `sender` sends UDP packets to `239.1.1.1:5000`. `r1` is both the RP and the sender's first router, so it forwards the packets down the tree to `r2`.
 5. `r2` forwards the packets out of `eth2`, and `sw` sends them only to `rcv1`'s port.
 6. Both routers now show (10.1.0.10, 239.1.1.1) state in the multicast routing table:
 

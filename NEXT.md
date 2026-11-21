@@ -5,6 +5,7 @@ Progress notes for the learning hub and for whichever assistant picks this repo 
 ## Current state and next action
 
 - **Labs:** not started yet. The repo is on hold in the hub's `FOCUS.md`.
+- **Multicast explanation (2026-11-21):** clarified Lab 7.2's UDP destination `239.1.1.1:5000`, application-selected port, OS-assigned source port, group membership versus socket binding, and the separate IGMP/PIM messages that run directly over IP without transport ports. Checked against `phase7/scripts/mcast.py` and the lab commands; `git diff --check` passed. Documentation only; no lab deployment or runtime tests. No learner understanding is recorded from the question alone. The next action below remains unchanged.
 - **Diagrams:** every lab's topology diagram is a hand-drawn SVG in `diagrams/`, in the card style of the TIL repo's SA Pro study cards. When a lab changes, update its SVG by hand.
 - **Guide explanations:** `guide.md` is gaining a concise explanation for each lab, in this order: the idea, concepts (each explained once, where it first appears), how it works, a bold lead stating what's counterintuitive, an AWS line, and optional detail in a collapsed section.
   - Done: Phase 1, the Phase 3 and Phase 4 intros (how routers forward packets and learn routes), Lab 3.4, Lab 5.8 and Phase 7. Phase 8 now has design explanations and proposed diagrams for Labs 8.1-8.5; implementation remains pending.
