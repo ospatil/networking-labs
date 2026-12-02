@@ -14,6 +14,17 @@
 
 ---
 
+## Learning flow
+
+On hold in the learning hub for now. When it resumes, each lab goes:
+
+1. Read the lab's section in [guide.md](guide.md) for the idea and the topology.
+2. Deploy it, run its commands from the [phase-by-phase guide](#phase-by-phase-guide), and predict each result before you see it.
+3. Break it as described in [Simulating failures](#simulating-failures), and explain what changed.
+4. Destroy the lab, then update [NEXT.md](NEXT.md).
+
+---
+
 ## Prerequisites
 
 All labs run inside an **Ubuntu 26.04 LTS** environment with:
